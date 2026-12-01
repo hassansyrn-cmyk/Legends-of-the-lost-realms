@@ -27,7 +27,9 @@ grep -Fq 'tex2D(_MainTex,IN.worldPos.xz*_TileScale)' "$shader" || fail "terrain 
 grep -Fq 'class RealmAtmosphere' "$atmosphere" || fail "missing atmosphere controller"
 grep -Fq 'CreateRouteLandmarks()' "$atmosphere" || fail "missing route landmark construction"
 grep -Fq 'CreateAmbientMotes()' "$atmosphere" || fail "missing ambient motion construction"
-grep -Fq 'QualitySettings.shadowDistance=28' "$atmosphere" || fail "missing mobile shadow-distance budget"
+# Shadow distance is budgeted per graphics tier in RealmGraphics (Low off, Balanced 22 m, High/Ultra 28 m).
+grep -Fq 'QualitySettings.shadowDistance=Mathf.Max(1f,RealmGraphics.ShadowDistance)' "$atmosphere" || fail "missing mobile shadow-distance budget"
+grep -Fq 'Current==Tier.Balanced?22f:28f' unity-3d/Assets/Scripts/RealmGraphics.cs || fail "shadow-distance tiers exceed the 28 m mobile budget"
 if grep -Fq 'root.localPosition=' "$atmosphere"; then fail "route landmark root must use GameObject.transform.localPosition"; fi
 if grep -Fq 'foreach(Transform piece in ring)' "$atmosphere"; then fail "rune ring enumeration must use ring.transform"; fi
 grep -Fq 'Realm islands use generated prefab visuals' "$probe" || fail "runtime probe does not verify realm island visuals"
