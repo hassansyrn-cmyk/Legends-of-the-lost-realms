@@ -1146,13 +1146,36 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
   public class FollowCamera:MonoBehaviour {
    readonly RaycastHit[] obstructionHits=new RaycastHit[32];
    public Transform Target;public float Yaw,Shake,ZoomBias;Vector3 currentFocus;Vector3 velocity;Vector3 kick;float groundY;float currentDist=8.3f;float distVelocity;bool initialized;float currentFov=58f,fovVelocity;
-   public void Snap(){initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=58f;kick=Vector3.zero;}
+   // Combat framing (ported from the open world's OpenWorldCamera adaptive framing): with awake foes near Aster the
+   // camera eases back a little and slides its focus part of the way toward them, so the fight stays on screen.
+   // Sampled 4x a second; guardians frame wider. CombatFraming=false restores the plain follow.
+   public static bool CombatFraming=true;
+   Vector3 combatShift,combatShiftTarget;float combatPull,combatPullTarget,nextCombatSample;Hero hero;
+   void SampleCombat(){
+    if(Time.unscaledTime<nextCombatSample)return;nextCombatSample=Time.unscaledTime+.25f;
+    combatShiftTarget=Vector3.zero;combatPullTarget=0f;
+    var g=RealmGame.I;if(!CombatFraming||!g||g.Screen!=GameScreen.Playing||!Target)return;
+    Vector3 p=Target.position,sum=Vector3.zero;int n=0;bool boss=false;
+    foreach(var e in g.Enemies){
+     if(!e||e.Health<=0||!e.gameObject.activeInHierarchy)continue;
+     Vector3 d=e.transform.position-p;float range=e.Boss?16f:9f;
+     if(d.y*d.y>9f||d.x*d.x+d.z*d.z>range*range)continue;
+     sum+=e.transform.position;n++;boss|=e.Boss;
+    }
+    if(n==0)return;
+    Vector3 shift=(sum/n-p)*.28f;shift.y=0f;
+    combatShiftTarget=Vector3.ClampMagnitude(shift,boss?2.2f:1.4f);
+    combatPullTarget=boss?2f:Mathf.Min(1.6f,.7f+.3f*n);
+   }
+   public void Snap(){combatShift=combatShiftTarget=Vector3.zero;combatPull=combatPullTarget=0f;initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=58f;kick=Vector3.zero;}
    public void Kick(Vector3 dir,float amount){if(RealmGame.I&&!RealmGame.I.Save.shake)return;if(dir.sqrMagnitude>.001f)kick+=dir.normalized*amount;}
    void LateUpdate(){
     if(!Target)return;ZoomBias=Mathf.MoveTowards(ZoomBias,0f,Time.deltaTime*1.4f);kick=Vector3.MoveTowards(kick,Vector3.zero,Time.deltaTime*1.6f);Vector3 targetFocus=Target.position+Vector3.up*1.35f;
+   if(!hero||hero.transform!=Target)hero=Target.GetComponent<Hero>();SampleCombat();
+   combatShift=Vector3.Lerp(combatShift,combatShiftTarget,1-Mathf.Exp(-Time.deltaTime*2.5f));combatPull=Mathf.Lerp(combatPull,combatPullTarget,1-Mathf.Exp(-Time.deltaTime*2f));
    if(!initialized){currentFocus=targetFocus;groundY=Target.position.y;initialized=true;}
-   else{var hero=Target.GetComponent<Hero>();if(hero&&hero.Grounded)groundY=Mathf.Lerp(groundY,Target.position.y,Time.deltaTime*14f);targetFocus.y=groundY+1.35f+Mathf.Clamp(Target.position.y-groundY,0,1.5f)*.18f;currentFocus=Vector3.Lerp(currentFocus,targetFocus,1-Mathf.Exp(-Time.deltaTime*10));}
-   Vector3 dir=Quaternion.Euler(14f,Yaw,0)*new Vector3(0,0.45f,-1f).normalized;float targetDist=8.0f;
+   else{if(hero&&hero.Grounded)groundY=Mathf.Lerp(groundY,Target.position.y,Time.deltaTime*14f);targetFocus.y=groundY+1.35f+Mathf.Clamp(Target.position.y-groundY,0,1.5f)*.18f;currentFocus=Vector3.Lerp(currentFocus,targetFocus+combatShift,1-Mathf.Exp(-Time.deltaTime*10));}
+   Vector3 dir=Quaternion.Euler(14f,Yaw,0)*new Vector3(0,0.45f,-1f).normalized;float targetDist=8.0f+combatPull;
    int mask=1<<0;
    int count=Physics.SphereCastNonAlloc(currentFocus,.28f,dir,obstructionHits,targetDist,mask,QueryTriggerInteraction.Ignore);
    for(int i=0;i<count;i++){
@@ -1164,7 +1187,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    bool shakeEnabled=!RealmGame.I||RealmGame.I.Save.shake;
    transform.position=Vector3.SmoothDamp(transform.position,desired,ref velocity,0.08f)+(shakeEnabled?kick:Vector3.zero);transform.LookAt(currentFocus+Vector3.up*0.2f);
    if(Shake>0){Shake-=Time.deltaTime;if(RealmGame.I==null||RealmGame.I.Save.shake)transform.position+=Random.insideUnitSphere*0.06f;}
-   float targetFov=58f;var motion=Target.GetComponent<Hero>();
+   float targetFov=58f;var motion=hero;
    if(motion){if(motion.Pulling)targetFov+=10f;else if(motion.Dashing)targetFov+=7.5f;else if(motion.Attacking)targetFov+=2.5f;}
    currentFov=Mathf.SmoothDamp(currentFov,targetFov,ref fovVelocity,.14f);
    var cam=GetComponent<Camera>();if(cam)cam.fieldOfView=currentFov;

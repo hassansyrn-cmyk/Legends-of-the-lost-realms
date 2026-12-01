@@ -54,7 +54,26 @@ static readonly Material[] villageByRealm=new Material[4];
     material.color=realm==0?new Color(.92f,.95f,.88f):realm==1?new Color(1f,.85f,.62f):realm==2?new Color(.72f,.82f,1f):new Color(.6f,.42f,.36f);
    villageByRealm[realm]=material;return material;
   }
-  static Material MaterialFor(string name,int realm)=>name.StartsWith("rpgpp_lt_")?VillageMat(realm):ForRealm(realm);
+  static Material MaterialFor(string name,int realm){var m=name.StartsWith("rpgpp_lt_")?VillageMat(realm):ForRealm(realm);return IsFoliage(name)?Windy(m,realm):m;}
+  // Wind-swayed copies of the realm materials for trees, bushes, grass and flowers (LostRealms/FoliageWind, ported from
+  // the open world's foliage wind). Off on LOW graphics and when the shader is missing: those keep the plain material.
+  public static bool WindEnabled=true;
+  static Shader windShader;static readonly Dictionary<Material,Material> windy=new Dictionary<Material,Material>();
+  public static bool IsFoliage(string name)=>name.StartsWith("Tree_")||name.StartsWith("Pine_")||name.StartsWith("Bush_")||name.StartsWith("Grass_")||name.StartsWith("Flowers_")
+   ||name.StartsWith("rpgpp_lt_tree")||name.StartsWith("rpgpp_lt_bush")||name.StartsWith("rpgpp_lt_flower")||name.StartsWith("rpgpp_lt_grass");
+  static Material Windy(Material source,int realm){
+   if(!source||!WindEnabled||RealmGraphics.Current==RealmGraphics.Tier.Low)return source;
+   if(windy.TryGetValue(source,out var m)&&m)return m;
+   if(!windShader)windShader=Resources.Load<Shader>("Shaders/FoliageWind");
+   if(!windShader||!windShader.isSupported)return source;
+   m=new Material(windShader){name=source.name+" (wind)",mainTexture=source.mainTexture,color=source.color};
+   m.SetFloat("_Glossiness",.18f);
+   // Calm Verdant air, a dry Dunes breeze, cold Frozen gusts, still Emberfall heat; the shared prop materials only
+   // cover realms 0-3 (later realms reuse them), so this stays a gentle default there.
+   float sway=realm==1?.09f:realm==2?.15f:realm==3?.06f:.12f;
+   m.SetFloat("_Sway",sway);m.SetFloat("_Flutter",realm==3?.02f:.035f);m.SetFloat("_WindSpeed",realm==2?1.25f:1f);
+   windy[source]=m;return m;
+  }
   public static GameObject Container(Transform parent,bool barrel,float height,bool heavyBox=false){
    string name=heavyBox?"rpgpp_lt_box_wood_01":barrel?"rpgpp_lt_barrel_01":"rpgpp_lt_crate_01";
    var prefab=Model("Village",name)??Model("Village",barrel?"rpgpp_lt_barrel_02":"rpgpp_lt_crate_02");

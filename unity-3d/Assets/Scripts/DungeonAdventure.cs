@@ -127,7 +127,7 @@ namespace LostRealms {
    if(g.Adventure.OptionalElite&&g.Adventure.OptionalElite.Health>0){g.Tell("Defeat the Rootbound Duelist before entering the crypt.",4f);return false;}
    returnPoint=Entrance.position+Vector3.back*.8f+Vector3.up*.05f;oldCheckpoint=g.Checkpoint;oldCheckpointActive=g.CheckpointActive;
    if(!built)BuildRoute();foreach(var obj in mainObjects)if(obj)obj.SetActive(false);foreach(var island in Islands)island.gameObject.SetActive(true);
-   Room=g.Save.cryptCleared?0:Mathf.Clamp(g.Save.cryptRoom,0,4);PuzzleCount=0;Active=true;ResetEncounters();ActivateRoom();g.Player.Warp(arrivals[Room]);g.Checkpoint=arrivals[Room];g.CheckpointActive=true;needsExit=true;entranceDwell=exitDwell=0;g.Tell("OATHKEEPER'S CRYPT: "+Instruction(),6f);return true;
+   Room=g.Save.cryptCleared?0:Mathf.Clamp(g.Save.cryptRoom,0,4);PuzzleCount=0;Active=true;ResetEncounters();ActivateRoom();g.Player.Warp(arrivals[Room]);RealmVeil.Reveal();g.Checkpoint=arrivals[Room];g.CheckpointActive=true;needsExit=true;entranceDwell=exitDwell=0;g.Tell("OATHKEEPER'S CRYPT: "+Instruction(),6f);return true;
   }
   void ResetEncounters(){
    foreach(var foe in Foes)if(foe){foe.Health=0;foe.gameObject.SetActive(false);Destroy(foe.gameObject);}Foes.Clear();
@@ -146,7 +146,7 @@ namespace LostRealms {
    if(Room>=5){CompleteDungeon();return;}ActivateRoom();Game.Checkpoint=arrivals[Room];Game.CheckpointActive=true;Game.Tell("Oath memory restored. "+Instruction(),6f);
   }
   void CompleteDungeon(){var g=Game;if(!g.Save.cryptCleared){g.Save.cryptCleared=true;g.Save.cryptRoom=5;g.Save.coins+=150;BuildProgression.Unlock(g,6);if(g.Save.wayfinderQuest==3)g.Save.wayfinderQuest=4;g.Persist();g.Tell("CRYPT RESTORED: Frost Emblem and 150 Gold banked. Return to Lyra if you hold her commission.",7f);}else g.Tell("Crypt restored again. Its first-clear reward has already been claimed.",5f);ActivateRoom();}
-  public void Leave(){if(!Active)return;Active=false;foreach(var foe in Foes)if(foe)foe.gameObject.SetActive(false);foreach(var island in Islands)if(island)island.gameObject.SetActive(false);for(int i=0;i<mainObjects.Count;i++)if(mainObjects[i])mainObjects[i].SetActive(mainActive[i]);Game.Checkpoint=oldCheckpoint;Game.CheckpointActive=oldCheckpointActive;Game.Player.Warp(returnPoint);needsExit=true;exitDwell=entranceDwell=0;Game.Tell("Returned to Rootbound Ruins. Crypt room progress is saved.",5f);}
+  public void Leave(){if(!Active)return;Active=false;foreach(var foe in Foes)if(foe)foe.gameObject.SetActive(false);foreach(var island in Islands)if(island)island.gameObject.SetActive(false);for(int i=0;i<mainObjects.Count;i++)if(mainObjects[i])mainObjects[i].SetActive(mainActive[i]);Game.Checkpoint=oldCheckpoint;Game.CheckpointActive=oldCheckpointActive;Game.Player.Warp(returnPoint);RealmVeil.Reveal();needsExit=true;exitDwell=entranceDwell=0;Game.Tell("Returned to Rootbound Ruins. Crypt room progress is saved.",5f);}
   void Update(){var g=Game;if(!g||!g.Player||g.Screen!=GameScreen.Playing)return;
    if(!Active){if(!Entrance)return;bool near=ExpansionChapter.NearPointOrModel(g.Player.transform.position,Entrance,1.65f);if(needsExit){if(!near)needsExit=false;return;}entranceDwell=near&&g.Player.Grounded&&g.Player.HorizontalSpeed<.5f?entranceDwell+Time.deltaTime:0;InteractionCountdown.Report(Entrance,entranceDwell,1.2f,"ENTERING");if(entranceDwell>=1.2f){entranceDwell=0;Enter();}return;}
    Transform exit=null;foreach(var t in exits)if(ExpansionChapter.NearPointOrModel(g.Player.transform.position,t,1.5f)){exit=t;break;}

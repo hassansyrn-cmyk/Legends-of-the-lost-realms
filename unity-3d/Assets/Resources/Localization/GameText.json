@@ -6650,5 +6650,17 @@
     {"key":"astral.lock","english":"TARGET LOCK","arabic":"تثبيت الهدف","context":"Settings toggle","maxCharacters":70},
     {"key":"astral.language","english":"LANGUAGE","arabic":"اللغة","context":"Settings heading","maxCharacters":70},
     {"key":"astral.loading","english":"Entering the realm...","arabic":"دخول العالم...","context":"Astral loading card","maxCharacters":70}
+,
+    {"key":"tutorial.strike.touch","english":"Tap BLADE to strike. Keep hitting to build a COMBO.","arabic":"اضغط النصل لتضرب. واصل الضرب لتبني سلسلة ضربات.","context":"First-steps lesson (touch)","maxCharacters":90},
+    {"key":"tutorial.strike.keys","english":"Press J to strike. Keep hitting to build a COMBO.","arabic":"اضغط J لتضرب. واصل الضرب لتبني سلسلة ضربات.","context":"First-steps lesson (keyboard)","maxCharacters":90},
+    {"key":"tutorial.dodge.touch","english":"Tap DODGE to roll away. Dodge just as a blow lands for a PERFECT DODGE.","arabic":"اضغط المراوغة لتتدحرج بعيدًا. راوغ لحظة وصول الضربة لتنفذ مراوغة مثالية.","context":"First-steps lesson (touch)","maxCharacters":110},
+    {"key":"tutorial.dodge.keys","english":"Press SHIFT to dodge. Dodge just as a blow lands for a PERFECT DODGE.","arabic":"اضغط SHIFT للمراوغة. راوغ لحظة وصول الضربة لتنفذ مراوغة مثالية.","context":"First-steps lesson (keyboard)","maxCharacters":110},
+    {"key":"tutorial.gate","english":"Coins, gems and defeated foes fill the GATE meter. Reach 60% to open the gate.","arabic":"العملات والجواهر والأعداء المهزومون تملأ مقياس البوابة. بلوغ 60% يفتح البوابة.","context":"First-steps lesson","maxCharacters":110},
+    {"key":"tutorial.checkpoint","english":"Checkpoint awakened. If you fall, you return here.","arabic":"استيقظت نقطة الحفظ. إن سقطت فستعود إلى هنا.","context":"First-steps lesson","maxCharacters":90},
+    {"key":"tutorial.weapon","english":"New weapon equipped! Change your loadout in the ARSENAL from the pause menu.","arabic":"تم تجهيز سلاح جديد! غيّر عتادك من الترسانة في قائمة الإيقاف المؤقت.","context":"First-steps lesson","maxCharacters":110},
+    {"key":"tutorial.spell.touch","english":"Tap SPELL to cast a homing bolt. Hold it for a charged blast.","arabic":"اضغط التعويذة لتطلق قذيفة موجهة. اضغط مطولًا لانفجار مشحون.","context":"First-steps lesson (touch)","maxCharacters":100},
+    {"key":"tutorial.spell.keys","english":"Press F to cast a homing bolt. Hold F for a charged blast.","arabic":"اضغط F لتطلق قذيفة موجهة. اضغط F مطولًا لانفجار مشحون.","context":"First-steps lesson (keyboard)","maxCharacters":100},
+    {"key":"tutorial.power.touch","english":"Tap POWER to unleash your element. Foes take extra damage from their weak element.","arabic":"اضغط القوة لتطلق عنصرك. يتلقى الأعداء ضررًا إضافيًا من العنصر الذي يضعفهم.","context":"First-steps lesson (touch)","maxCharacters":110},
+    {"key":"tutorial.power.keys","english":"Press K to unleash your element. Foes take extra damage from their weak element.","arabic":"اضغط K لتطلق عنصرك. يتلقى الأعداء ضررًا إضافيًا من العنصر الذي يضعفهم.","context":"First-steps lesson (keyboard)","maxCharacters":110}
   ]
 }

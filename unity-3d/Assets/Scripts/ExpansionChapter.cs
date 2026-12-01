@@ -292,7 +292,7 @@ namespace LostRealms {
     if(!safe)shortcutDwell=0;else if(g.Player.Grounded&&g.Player.HorizontalSpeed<.5f)shortcutDwell+=Time.deltaTime;
     InteractionCountdown.Report(source,shortcutDwell,1.2f,"TRAVELLING");
     if(source)hint="Stand still in the return passage to use the shortcut.";
-    if(shortcutDwell>=1.2f){var destination=source==shortcutStart?shortcutEnd:shortcutStart;g.Player.Warp(destination.position+Vector3.up*.05f);shortcutCooldown=g.Elapsed+3f;shortcutDwell=0;shortcutNeedsExit=true;g.Sound("respawn");g.Tell("Temple return passage crossed. Step away before using it again.",3f);}
+    if(shortcutDwell>=1.2f){var destination=source==shortcutStart?shortcutEnd:shortcutStart;g.Player.Warp(destination.position+Vector3.up*.05f);RealmVeil.Reveal(.08f,.4f);shortcutCooldown=g.Elapsed+3f;shortcutDwell=0;shortcutNeedsExit=true;g.Sound("respawn");g.Tell("Temple return passage crossed. Step away before using it again.",3f);}
    }
    Hint(hint);
   }

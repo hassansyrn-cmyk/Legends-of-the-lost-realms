@@ -15,6 +15,7 @@ namespace LostRealms {
   public static void Apply(RealmWorld world,int realm){
    var atmosphere=world.gameObject.AddComponent<RealmAtmosphere>();
    atmosphere.realm=realm;atmosphere.accent=RealmGame.Accents[realm];atmosphere.Build();
+   RealmAmbientLife.Attach(world.gameObject,realm);
   }
 
   void Build(){

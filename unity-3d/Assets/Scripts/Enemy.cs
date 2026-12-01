@@ -34,7 +34,10 @@ namespace LostRealms {
   public int Affix;float shield;float speedMul=1f;float comboNext;int comboLeft;bool Ranged=>Kind==7||Kind==13||Kind==17;
    public int BossPhase=>phase;
    // True while a strike is telegraphed — drives the off-screen danger arrows.
-   public bool Telegraphing=>state==State.Windup;
+   public bool Telegraphing=>state==State.Windup;public bool Striking=>state==State.Attack;
+   // Notice beat (open world NoticeBeat): the spotter startles back and calls "!" so the player reads who saw them.
+   public static int Startles{get;private set;}
+   void Startle(){Startles++;var col=GetComponent<CapsuleCollider>();DamageTip.Show(transform.position+Vector3.up*((col?col.height:1.8f)+.35f),"!",new Color(1f,.55f,.2f));var f=Visual?Visual.GetComponent<EnemyFlinch>():null;if(f)f.Startle();}
   public void Configure(int kind,bool boss,Vector3 anchor,Vector2 island){Kind=kind;Boss=boss;center=anchor;area=island;baseY=transform.position.y;Radius=boss?1.1f:kind>=14?.7f:.5f;MaxHealth=(boss?80+RealmGame.I.Realm*45:3+RealmGame.I.Level*.3f)*(kind==14?2.7f:kind==24?2f:kind==23?1.35f:1f);if(kind==31)MaxHealth=180f;Health=MaxHealth;
    if(boss)bossAddAt=RealmGame.I.Elapsed+11f;
     string[] roles={"Goblin","Demon","Goblin","Frost","Demon","Goblin","Elemental","Caster","Heartwood","Sunscar","Whiteout","Flyer","Bomber","Summoner","Elite","Skeleton","BriarGoblin","EmberDemon","Spider","Footman","DogKnight","DogKnight","IronGoblin","AshDemon","StoneBrute","Sunscar","StormStalker","StormScribe","TempestRegent","AstralSentinel","StarOracle","FractureKeeper"};string role=roles[Mathf.Clamp(kind,0,Codex.Kinds-1)];DisplayName=boss?new[]{"HEARTWOOD COLOSSUS","LAVA GOLEM","WHITEOUT GUARDIAN","EMBERFALL WARDEN","TEMPEST REGENT","FRACTURE KEEPER"}[RealmGame.I.Realm]:role;
@@ -96,7 +99,7 @@ namespace LostRealms {
    switch(state){
     case State.Patrol:
      Visual.Play("walk");if(timer<=0){float x=Mathf.Sin(RealmGame.I.Elapsed*.7f)*area.x*.24f,z=Mathf.Cos(RealmGame.I.Elapsed*.5f)*area.y*.22f;target=center+new Vector3(x,.03f,z);timer=2;}
-      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning"+VoiceFamily(Kind),Boss?RealmAudio.BossPitch(Kind):1f);
+      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning"+VoiceFamily(Kind),Boss?RealmAudio.BossPitch(Kind):1f);if(!Boss)Startle();
        // Aggro sharing: nearby patrolling kin join the fight.
        foreach(var other in game.Enemies){if(!other||other==this||other.Boss||other.Health<=0)continue;if(other.state==State.Patrol&&Vector3.Distance(other.transform.position,transform.position)<8f){other.state=State.Notice;other.timer=.55f;}}}break;
     case State.Notice:
@@ -495,13 +498,22 @@ float t=g.Elapsed*(element==1?.5f:element==2?1f:.8f);
  // Animator (which drives bones, not the model root). Primitive fallbacks skip
  // it — their child transforms are loose primitive shapes.
  public class EnemyFlinch:MonoBehaviour {
-  Transform body;Quaternion rest;Vector3 leanAxis;float lean,twist;bool dirty;
+  Transform body;Quaternion rest;Vector3 leanAxis;float lean,twist;bool dirty;Enemy enemy;
+  // Body language ported from the open world's OpenWorldEnemies.BodyFeel (visual only: no AI timer, damage or range
+  // changes). A spring on the forward axis: the wind-up leans back (anticipation) and holds; the strike releases it
+  // into a forward kick that overshoots past upright and settles (follow-through). Driven from the enemy's own state
+  // (Telegraphing -> Striking), so every family and guardian gets it without per-attack hooks. BodyFeel=false = off.
+  public static bool BodyFeel=true;
+  public static int Windups{get;private set;}
+  public static int Strikes{get;private set;}
+  float pitch,pitchVel,anticipate;bool wasWindup;
   void Start(){
-   var enemy=GetComponentInParent<Enemy>();
+   enemy=GetComponentInParent<Enemy>();
    if(enemy&&enemy.Visual&&transform.childCount>0){
     body=transform.GetChild(0);rest=body.localRotation;
    }
   }
+  public void Startle(){if(BodyFeel&&body)pitchVel-=95f;}
   public void Hit(Vector3 knockDir,float weight,bool boss){
    if(!body)return;
    Vector3 dir=new Vector3(knockDir.x,0,knockDir.z);
@@ -513,16 +525,30 @@ float t=g.Elapsed*(element==1?.5f:element==2?1f:.8f);
    lean=Mathf.Clamp(weight*(boss?1.6f:3.2f),4f,boss?30f:22f);
    Vector3 local=transform.InverseTransformDirection(dir);
    twist=(local.x>=0f?1f:-1f)*Mathf.Clamp(7f+weight*2.2f,7f,boss?30f:24f);
-   dirty=true;
+   anticipate=0f;dirty=true;
   }
   void LateUpdate(){
    if(!body)return;
-   var enemy=GetComponentInParent<Enemy>();
-   if(enemy&&enemy.Health<=0){if(dirty){body.localRotation=rest;dirty=false;}lean=0;twist=0;return;}
-   if(lean>.05f||Mathf.Abs(twist)>.05f){
-    lean=Mathf.MoveTowards(lean,0f,Time.deltaTime*(lean*7f+22f));
-    twist=Mathf.MoveTowards(twist,0f,Time.deltaTime*(Mathf.Abs(twist)*7f+26f));
-    body.localRotation=rest*Quaternion.AngleAxis(twist,Vector3.up)*Quaternion.AngleAxis(lean,leanAxis);
+   if(enemy&&enemy.Health<=0){if(dirty){body.localRotation=rest;dirty=false;}lean=0;twist=0;pitch=pitchVel=anticipate=0;wasWindup=false;return;}
+   float dt=Time.deltaTime;
+   if(BodyFeel&&enemy){
+    bool windup=enemy.Telegraphing;
+    // Bosses carry their mass: smaller arcs. Wind-up leans back; the strike kicks forward.
+    if(windup&&!wasWindup){anticipate=enemy.Boss?3.5f:7f;Windups++;}
+    if(!windup&&wasWindup){anticipate=0f;if(enemy.Striking){pitchVel+=enemy.Boss?55f:120f;Strikes++;}}
+    wasWindup=windup;
+   }else anticipate=0f;
+   // Under-damped spring toward the target (overshoot = follow-through).
+   float target=-anticipate;
+   pitchVel+=((target-pitch)*150f-pitchVel*13f)*dt;pitch+=pitchVel*dt;
+   if(Mathf.Abs(pitch)<.02f&&Mathf.Abs(pitchVel)<.05f&&anticipate==0f){pitch=0f;pitchVel=0f;}
+   bool moving=lean>.05f||Mathf.Abs(twist)>.05f||pitch!=0f;
+   if(moving){
+    lean=Mathf.MoveTowards(lean,0f,dt*(lean*7f+22f));
+    twist=Mathf.MoveTowards(twist,0f,dt*(Mathf.Abs(twist)*7f+26f));
+    var pitchAxis=enemy?transform.InverseTransformDirection(enemy.transform.right):Vector3.right;
+    // Axes are in the holder (parent) frame, so they pre-multiply the rest pose (correct for rotated imports too).
+    body.localRotation=Quaternion.AngleAxis(twist,Vector3.up)*Quaternion.AngleAxis(lean,leanAxis)*Quaternion.AngleAxis(pitch,pitchAxis)*rest;
     dirty=true;
    }else if(dirty){body.localRotation=rest;dirty=false;}
   }

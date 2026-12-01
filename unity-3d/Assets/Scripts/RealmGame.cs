@@ -54,7 +54,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     Save.healthRank=Mathf.Clamp(Save.healthRank,0,3);Save.powerRank=Mathf.Clamp(Save.powerRank,0,3);Save.arsenalRank=Mathf.Clamp(Save.arsenalRank,0,3);
     Save.aetherRank=Mathf.Clamp(Save.aetherRank,0,3);Save.moxieRank=Mathf.Clamp(Save.moxieRank,0,3);Save.tempoRank=Mathf.Clamp(Save.tempoRank,0,3);Save.windRank=Mathf.Clamp(Save.windRank,0,3);
    Music=gameObject.AddComponent<AudioSource>(); Music.loop=true; Music.volume=.24f; Sfx=gameObject.AddComponent<AudioSource>(); Sfx.volume=.7f;
-   Audio=gameObject.AddComponent<RealmAudio>();Audio.Initialize(this);
+   Audio=gameObject.AddComponent<RealmAudio>();Audio.Initialize(this);gameObject.AddComponent<RealmTutorial>();
    var cam=new GameObject("Adventure Camera").AddComponent<Camera>(); cam.tag="MainCamera"; cam.gameObject.AddComponent<AudioListener>(); cam.nearClipPlane=.25f; cam.farClipPlane=320; cam.fieldOfView=58; cam.gameObject.AddComponent<RealmPostFx>(); CameraRig=cam.gameObject.AddComponent<FollowCamera>();
    // Exactly one audio listener: silence any stray scene camera/listener so the
    // console spam and doubled audio cannot happen.
@@ -71,7 +71,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
   public void RequestChapter(int id){if(requestedChapter==0)requestedChapter=Mathf.Clamp(id,1,Campaign.Chapters);}
   public void LoadLevel(int id){
    ChapterLoadError=null;requestedChapter=0;chapterLoadStage="starting";
-   try{LoadLevelCore(id);}
+   try{LoadLevelCore(id);RealmVeil.Reveal(.06f,.55f);}
    catch(Exception e){
     string report="CHAPTER_LOAD_FAILED chapter="+id+" stage="+chapterLoadStage+"\n"+e;
     Debug.LogError(report);
@@ -276,7 +276,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     Tell("EQUIPPED OUTFIT: "+def.Name,4f);
    }
   public void ActivateCheckpoint(Vector3 position){Checkpoint=position;CheckpointActive=true;Sound("checkpoint");Tell("Checkpoint restored. Your trail is safe.");}
-  public void Respawn(){Player.Warp(Checkpoint);Player.Health=Player.MaxHealth;Player.Energy=100;CrumblePlatform.ResetAll();Sound("respawn");Vfx.Play("ga_vfx_Portal_01",Checkpoint,Quaternion.identity,1.1f);Tell("Returned to the checkpoint.");}
+  public void Respawn(){Player.Warp(Checkpoint);RealmVeil.Reveal(.1f,.45f);Player.Health=Player.MaxHealth;Player.Energy=100;CrumblePlatform.ResetAll();Sound("respawn");Vfx.Play("ga_vfx_Portal_01",Checkpoint,Quaternion.identity,1.1f);Tell("Returned to the checkpoint.");}
   public void Defeat(){if(Screen==GameScreen.Defeated)return;Pacing.Death();Screen=GameScreen.Defeated;Sound("defeat");if(CameraRig)CameraRig.ZoomBias=1.6f;}
    public void Finish(){if(Screen!=GameScreen.Playing)return;if(World.IsBoss&&Enemies.Exists(x=>x&&x.Boss&&x.Health>0)){Tell("Defeat the guardian to open this gate.");return;}
     // Anti-skip: the gate only opens at 60%+ completion (coins/gems/foes).
@@ -284,7 +284,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     if(!GateOpen()){Tell(GateSealedText(),4f);Sound("power_fail");return;}
     EarnedStars=GateStars(); Save.stars[Level-1]=Mathf.Max(Save.stars[Level-1],EarnedStars); if(Save.best[Level-1]<=0||Elapsed<Save.best[Level-1])Save.best[Level-1]=Elapsed;
     if(Level==1)BuildProgression.Unlock(this,0);
-    Save.coins+=Coins+EarnedStars*10;Save.gems+=Gems;Save.unlocked=Mathf.Max(Save.unlocked,Mathf.Min(Campaign.Chapters,Level+1));Persist();Pacing.Close("completed");Screen=GameScreen.Complete;Sound("complete");
+    Save.coins+=Coins+EarnedStars*10;Save.gems+=Gems;Save.unlocked=Mathf.Max(Save.unlocked,Mathf.Min(Campaign.Chapters,Level+1));Persist();Pacing.Close("completed");Screen=GameScreen.Complete;BeginStarReveal();Sound("complete");
   }
   public static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
   float healthLag = 1f;
@@ -569,9 +569,9 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     Text(432,28,205,18,"TRAIL FINDINGS",small);
     if(iconCoin&&iconGem){
      GUI.DrawTexture(new Rect(432,48,22,22),iconCoin,ScaleMode.ScaleToFit);
-     Text(458,47,55,26,$"{Coins:00}",label);
+     PopText(458,47,55,26,$"{Coins:00}",label,CounterPop(Coins,ref seenCoins,ref coinPopAt));
      GUI.DrawTexture(new Rect(520,48,20,22),iconGem,ScaleMode.ScaleToFit);
-     Text(544,47,55,26,$"{Gems}",label);
+     PopText(544,47,55,26,$"{Gems}",label,CounterPop(Gems,ref seenGems,ref gemPopAt));
     }else{
      Text(432,48,205,30,$"◉ {Coins:00}    ◆ {Gems}");
     }
@@ -1024,7 +1024,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     if(iconStar!=null&&EarnedStars>0){
      float sw=40f,sp=14f;
      float sx=640f-(EarnedStars*sw+(EarnedStars-1)*sp)*0.5f;
-     for(int s=0;s<EarnedStars;s++)GUI.DrawTexture(new Rect(sx+s*(sw+sp),220,sw,sw),iconStar,ScaleMode.ScaleToFit);
+     for(int s=0;s<EarnedStars;s++)DrawRevealedStar(new Rect(sx+s*(sw+sp),220,sw,sw),s);
     }else{
      Text(355,220,570,36,new string('★',EarnedStars),titleC);
     }
