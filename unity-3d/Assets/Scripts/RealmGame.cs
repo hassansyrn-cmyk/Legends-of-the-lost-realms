@@ -115,7 +115,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
   }
   void Update(){
    // Build the chapter after the menu event has finished, outside the IMGUI touch callback.
-   if(requestedChapter>0){int chapter=requestedChapter;requestedChapter=0;LoadLevel(chapter);return;}
+   // Show the Astral loading card for two frames first, so the synchronous build freezes behind it.
+   if(requestedChapter>0){if(AstralUI.Ready&&!Testing&&++loadingFrames<3)return;loadingFrames=0;int chapter=requestedChapter;requestedChapter=0;LoadLevel(chapter);return;}
    if(wardrobePreview&&(!showSkins||showVault||(Screen!=GameScreen.Settings&&Screen!=GameScreen.Paused))){Destroy(wardrobePreview);wardrobePreview=null;wardrobePreviewSkin=-1;}
 
    JumpPressed=DashPressed=AttackPressed=AttackReleased=CastPressed=ParryPressed=SpellPressed=SpellReleased=GrapplePressed=false; MoveInput=Vector2.zero; yawInput=0;
@@ -288,6 +289,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
   public static string Clock(float seconds)=>$"{(int)seconds/60:00}:{(int)seconds%60:00}";
   float healthLag = 1f;
   void BoxOutline(Rect r,Color bg,Color border,float bw=2f){
+   // Astral Sanctum: a recessed lapis slot with a fine rounded champagne hairline, no corner studs.
+   if(Screen!=GameScreen.Playing&&AstralUI.Ready){if(Event.current.type==EventType.Repaint){var lapis=new Color(.031f,.051f,.092f,Mathf.Max(.55f,bg.a));GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0f,lapis,Vector4.zero,new Vector4(8,8,8,8));GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0f,new Color(AstralUI.GoldWarm.r,AstralUI.GoldWarm.g,AstralUI.GoldWarm.b,.45f),new Vector4(1.2f,1.2f,1.2f,1.2f),new Vector4(8,8,8,8));}return;}
    if(Screen!=GameScreen.Playing){ border=new Color(MenuGold.r,MenuGold.g,MenuGold.b,Mathf.Max(.55f,border.a)); bg=new Color(.015f,.035f,.075f,bg.a); }
    Box(r,bg);
    Box(new Rect(r.x,r.y,r.width,bw),border);
@@ -359,6 +362,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    if(!barFrame)barFrame=LoadUITex("Frames","UI_ProgressBar_Frame");
    if(!barFill)barFill=LoadUITex("Frames","UI_ProgressBar_Fill");
    if(!resourceCapsule)resourceCapsule=LoadUITex("Frames","UI_Resource_Capsule");
+   if(AstralUI.Ready){headerOrnament=AstralUI.Tex("sanctum_rule");dividerLine=AstralUI.Hairline;}
    if(!iconArsenal)iconArsenal=LoadUITex("Icons","UI_Icon_Arsenal");
    if(!iconAtlas)iconAtlas=LoadUITex("Icons","UI_Icon_Atlas");
    if(!iconBack)iconBack=LoadUITex("Icons","UI_Icon_Back");
@@ -402,6 +406,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    foreach(var body in new[]{label,small,smallC,tinyC}){if(fantasyBody)body.font=fantasyBody;body.fontStyle=FontStyle.Normal;}
    titleC.fontSize=40;title.fontSize=36;small.fontSize=18;smallC.fontSize=18;tinyC.fontSize=16;
    circleFill=CircleTexture(false);circleRing=CircleTexture(true);
+   if(AstralUI.Ready){title.normal.textColor=titleC.normal.textColor=AstralUI.GoldBright;}
   }
   // Anti-aliased filled circle / ring, tinted at draw time via GUI.color.
   Texture2D CircleTexture(bool ring){
@@ -448,9 +453,10 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    var tex=hover?(primary?btnPrimaryHigh:smallBtn?btnSecHigh:btnStdHigh):(primary?btnPrimaryNorm:smallBtn?btnSecNorm:btnStdNorm);
    Color previous=GUI.color;
    GUI.color=GUI.enabled?Color.white:new Color(.6f,.6f,.6f,1);
-   if(tex)GUI.DrawTexture(r,tex,ScaleMode.StretchToFill);
+   if(AstralUI.Ready){AstralUI.Slice(r,primary?"sanctum_cta":hover?"sanctum_tab_on":"sanctum_tab_off",GUI.color);icon=null;}
+   else if(tex)GUI.DrawTexture(r,tex,ScaleMode.StretchToFill);
    else BoxOutline(r,new Color(.02f,.05f,.1f,.98f),MenuGold);
-   float inset=r.width*.115f;
+   float inset=r.width*(AstralUI.Ready?.06f:.115f);
    float iconSize=Mathf.Min(primary?30f:26f,r.height*.48f);
    if(icon){
     var iconRect=new Rect(GameLanguage.IsArabic?r.xMax-inset-iconSize:r.x+inset,r.center.y-iconSize*.5f,iconSize,iconSize);
@@ -467,6 +473,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     style.normal.textColor=new Color(1f,.94f,.79f);
     menuButtonStyles[styleKey]=style;
    }
+   style.normal.textColor=AstralUI.Ready?(hover&&!primary?AstralUI.GoldBright:AstralUI.Ivory):new Color(1f,.94f,.79f);
    GameLanguage.Label(textRect,text,FitText(style,textRect,text));
    GUI.color=previous;
    return GUI.Button(r,GUIContent.none,GUIStyle.none);
@@ -480,6 +487,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    for(int y=0;y<3;y++)for(int x=0;x<3;x++)GUI.DrawTextureWithTexCoords(new Rect(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]),texture,new Rect(ux[x],uy[y+1],ux[x+1]-ux[x],uy[y]-uy[y+1]));
   }
   void MenuCard(Rect r,bool selected=false){
+   if(AstralUI.Ready){AstralUI.Card(r,selected);return;}
    GUI.color=Color.white;ImageFrame(r,selected?cardSelected:cardUnlocked,12f);
   }
   bool Button(float x,float y,float w,float h,string s){
@@ -489,6 +497,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    Rect r=new Rect(x,y,w,h);
    if(Screen==GameScreen.Playing&&GlassHud.Ready){GlassHud.Panel(r,Mathf.Min(14f,h*.5f));return;}
    if(Screen==GameScreen.Playing&&hudPanel){GUI.color=Color.white;ImageFrame(r,hudPanel,8f);return;}
+   if(Screen!=GameScreen.Playing&&AstralUI.Ready){AstralUI.Board(r);return;}
    if(Screen!=GameScreen.Playing&&w>400&&h>150&&panelLarge){GUI.color=Color.white;ImageFrame(r,w<700?panelMedium:panelLarge,20f);return;}
    BoxOutline(r,new Color(.028f,.06f,.09f,.86f),Screen==GameScreen.Playing?Accent:MenuGold,1.5f);
   }
@@ -523,6 +532,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    if(Screen==GameScreen.Playing&&!Player)return;
    Styles();
    GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(UnityEngine.Screen.width/1280f,UnityEngine.Screen.height/720f,1));
+   if(requestedChapter>0&&AstralUI.Ready){AstralLoading(requestedChapter);return;}
    if(showDeveloperPrompt){DeveloperModeView();return;}
    if(DeveloperMode)Text(440,4,400,22,"DEVELOPER MODE / TEST SESSION",tinyC);
    if(showEnding){EndingView();return;}
@@ -703,11 +713,13 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    // Backdrop Dimmer & Menu Background
    if(bgMainMenu){
     GUI.DrawTexture(new Rect(0,0,1280,720),bgMainMenu,ScaleMode.ScaleAndCrop);
-    Box(new Rect(0,0,1280,720),new Color(.015f,.03f,.045f,Screen==GameScreen.Menu?.32f:.78f));
+    if(AstralUI.Ready){if(Screen==GameScreen.Menu){GUI.color=Color.white;GUI.DrawTexture(new Rect(0,0,1280,720),AstralUI.Fade,ScaleMode.StretchToFill,true);}else Box(new Rect(0,0,1280,720),AstralUI.Veil);}
+    else Box(new Rect(0,0,1280,720),new Color(.015f,.03f,.045f,Screen==GameScreen.Menu?.32f:.78f));
    }else{
     Box(new Rect(0,0,1280,720),new Color(.015f,.03f,.045f,.75f));
    }
 
+   if(Screen==GameScreen.Menu&&AstralUI.Ready){AstralMainMenu();return;}
    if(Screen==GameScreen.Menu){
     LanguageButton();
     Text(240,48,800,24,"A 3D ADVENTURE",tinyC);
@@ -740,7 +752,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     Text(80,52,600,48,"Realm Atlas",title);
     if(headerOrnament)GUI.DrawTexture(new Rect(80,100,320,20),headerOrnament,ScaleMode.ScaleToFit);
 
-    if(resourceCapsule)GUI.DrawTexture(new Rect(720,52,480,42),resourceCapsule,ScaleMode.StretchToFill);
+    if(AstralUI.Ready)AstralUI.Recess(new Rect(720,52,480,42));else if(resourceCapsule)GUI.DrawTexture(new Rect(720,52,480,42),resourceCapsule,ScaleMode.StretchToFill);
     if(iconCoin&&iconGem&&iconStar){
      GUI.DrawTexture(new Rect(770,62,22,22),iconCoin,ScaleMode.ScaleToFit);
      Text(800,62,80,24,$"{Save.coins}",small);
@@ -768,7 +780,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
      bool hover=unlocked&&cardRect.Contains(mpos);
 
      Texture2D ctex=completed?(cardCompleted??cardUnlocked):selected?(cardSelected??cardUnlocked):unlocked?cardUnlocked:cardLocked;
-     if(ctex){
+     if(AstralUI.Ready){AstralUI.Card(cardRect,selected||hover,!unlocked);if(completed)AstralUI.Medallion(new Rect(x+182,y+6,28,28),iconStar,true);}
+     else if(ctex){
       GUI.color=hover?new Color(1.15f,1.15f,1.15f,1f):unlocked?Color.white:new Color(.75f,.75f,.75f,.85f);
       GUI.DrawTexture(cardRect,ctex,ScaleMode.StretchToFill);
       GUI.color=Color.white;
@@ -804,6 +817,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     return;
    }
 
+      if(Screen==GameScreen.Settings&&AstralUI.Ready){AstralSanctuary();return;}
       if(Screen==GameScreen.Settings){
     Panel(200,45,880,630);
     LanguageButton();
@@ -998,7 +1012,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    }
 
    // Pause / Complete / Defeat Screens
-   Panel(320,80,640,Screen==GameScreen.Paused?620:560);
+   Panel(320,80,640,Screen==GameScreen.Paused?620:AstralUI.Ready?420:560); // end screens sized to their content
 
    string heading=Screen==GameScreen.Paused?"A Moment of Rest":Screen==GameScreen.Complete?(Level==25?"The Realms Reconnected":Level==20?"Stormveil Restored!":Level==15?"Beyond the Four Realms":"Chapter Cleared!"):"The Light Remains";
    Text(340,115,600,50,heading,titleC);

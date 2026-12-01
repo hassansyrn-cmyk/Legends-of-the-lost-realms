@@ -2,18 +2,19 @@ TRIAL OF COURAGE	اختبار الشجاعة
 SHRINES 1	المزارات 1
 OPTIONAL: EXPLORER'S CACHE	اختياري: كنز المستكشف
 English	English
+LEGENDS OF THE	أساطير
+LOST REALMS	العوالم المفقودة
 A 3D ADVENTURE	مغامرة ثلاثية الأبعاد
-LEGENDS OF THE LOST REALMS	أساطير العوالم المفقودة
-Six realms. One lost heart.\nCross the floating isles, master elemental blades, restore the ancient portals.	ستة عوالم. قلب واحد مفقود.\nاعبر الجزر العائمة، وأتقن نصال العناصر، وأعد إحياء البوابات القديمة.
+The Heart of Realms is waiting.	قلب العوالم ينتظر.
 1/25 CHAPTERS	1/25 فصلا
-0/75	0/75
 0	0
 CONTINUE JOURNEY	متابعة الرحلة
 REALM ATLAS	أطلس العوالم
 SANCTUARY	الملاذ
 NEW JOURNEY	رحلة جديدة
 DEVELOPER MODE	وضع المطوّر
-UNITY 3D EDITION   *   TOUCH + KEYBOARD   *   JOURNEY AUTOSAVES	إصدار UNITY ثلاثي الأبعاد * لمس + لوحة مفاتيح * حفظ تلقائي
+Flame, frost and gale wake the six lost realms.	اللهب والصقيع والريح توقظ العوالم الستة المفقودة.
+LOST REALMS   •   ASTRAL SANCTUM   •   V0.1.0	العوالم المفقودة   •   الحرم النجمي   •   V0.1.0
 HP 8/12	الصحة 8/12
 Time remaining: 1.8s	الوقت المتبقي: 1.8 ث
 OPEN: 35 GEMS	فتح: 35 جواهر
@@ -72,28 +73,33 @@ OPEN: 12 GEMS	فتح: 12 جواهر
 Watching ad... Reward unlocks in 12s	جارٍ عرض الإعلان… تتاح المكافأة بعد 12 ث
 12  13s	12 13 ث
 12/13 CHAPTERS	12/13 فصلا
-Sanctuary & Blessings	الملاذ والبركات
-Available:  0 Gold   •   0 Gems    |    * Recommended	الرصيد: 0 ذهب • 0 جواهر | * موصى به
-VITALITY 0/3  |  +0 HP  |  50 Gold *	الحيوية 0/3 | +0 صحة | 50 ذهب *
-TREASURE VAULT	خزانة الكنوز
-ARSENAL 0/3  |  +0% DMG  |  80 Gold	الترسانة 0/3 | +0% ضرر | 80 ذهب
-ARSENAL (0)	الترسانة (0)
-POWER 0/3  |  +0% POWER  |  3 Gems	القوة 0/3 | +0% قوة | 3 جواهر
-WARDROBE (1/7)	الأزياء (1/7)
-AETHER 0/3 | +0% | 4 Gems	الأثير 0/3 | +0% | 4 جواهر
-MOXIE 0/3 | +0 DASH | 5 Gems	الجرأة 0/3 | +0 اندفاع | 5 جواهر
-BESTIARY (0/32)	دليل الوحوش (0/32)
-TEMPO 0/3 | +0% | 5 Gems	الإيقاع 0/3 | +0% | 5 جواهر
-REVIVE 0/3 | 0 USES | 7 Gems	الإحياء 0/3 | 0 استخدام | 7 جواهر
-ACHIEVEMENTS (0/34)	الإنجازات (0/34)
-SOUND: ENABLED	الصوت: مفعّل
-HAPTICS: ON	الاهتزاز: مفعّل
-VISUAL FX: ENHANCED	المؤثرات البصرية: محسّنة
-SCREEN SHAKE: ENABLED	اهتزاز الشاشة: مفعّل
-TARGET LOCK: ON	تثبيت الهدف: مفعّل
-MASTERY & RELICS	الإتقان والآثار
-LYRA / WAYFINDER QUEST	ليرا / مهمة دليل المسالك
+Sanctuary	الملاذ
+0/75	0/75
 BACK	عودة
+BLESSINGS	البركات
+COLLECTIONS	المجموعات
+SETTINGS	الإعدادات
+VITALITY	الحيوية
++0 HP	+0 صحة
+RECOMMENDED	موصى به
+50 Gold	50 ذهب
+ARSENAL	الترسانة
++0% weapon damage	+0% ضرر السلاح
+80 Gold	80 ذهب
+POWER	قوة
++0% elemental power	+0% القوة العنصرية
+3 Gems	3 جواهر
+AETHER	الأثير
++0% energy regen	+0% تجدد الطاقة
+4 Gems	4 جواهر
+MOXIE	الجرأة
++0 air dash	+0 اندفاع جوي
+5 Gems	5 جواهر
+TEMPO	الإيقاع
++0% counter damage	+0% ضرر الهجوم المضاد
+REVIVE	الإحياء
+0 revives per chapter	0 إحياء لكل فصل
+7 Gems	7 جواهر
 Realm Atlas	أطلس العوالم
 0/75 Stars	0/75 نجمة
 CHAPTER 01	الفصل 01
@@ -300,35 +306,25 @@ CLEAR	مسح
 DELETE	حذف
 ACTIVATE TEST MODE	تفعيل وضع الاختبار
 CANCEL	إلغاء
-Available:  1450 Gold   •   15 Gems    |    * Recommended	الرصيد: 1450 ذهب • 15 جواهر | * موصى به
-ARSENAL (48)	الترسانة (48)
-BESTIARY (32/32)	دليل الوحوش (32/32)
-ACHIEVEMENTS (10/34)	الإنجازات (10/34)
+1450	1450
+15	15
 REALM 1  /  VERDANT KINGDOM	العالم 1 / المملكة الخضراء
 HP 5/5	الصحة 5/5
 TRAIL FINDINGS	حصيلة الدرب
 00	00
 SHRINES 0/1	المزارات 0/1
 EMBER [FIRE]	الجمر [النار]
-AETHER	الأثير
 TIME 00:00	الوقت 00:00
-PAUSE	إيقاف مؤقت
-اضغط مطولا\nللهجوم المشحون	اضغط مطولا\nللهجوم المشحون
-JUMP	قفز
-مطولا	مطولا
-DODGE	تفادٍ
-POWER	قوة
-PARRY	صدّ
-SPELL	تعويذة
 WASD Move   •   SPACE Jump   •   SHIFT Dash   •   J Attack   •   K Power   •   L Parry   •   F Spell	WASD للحركة • SPACE للقفز • SHIFT للاندفاع • J للهجوم • K للقوة • L للصدّ • F للتعويذة
 Defeat the guards to restore this point.	اهزم الحراس لاستعادة هذا الموقع.
 RESTORING  1.8s	جارٍ الاستعادة 1.8 ث
 A Moment of Rest	لحظة راحة
 Your journey is paused. All progress is safe.	رحلتك متوقفة مؤقتًا. تقدمك محفوظ.
 RESUME JOURNEY	استئناف الرحلة
-ARSENAL	الترسانة
 WARDROBE	الأزياء
 TREASURE VAULT & CHESTS	خزانة الكنوز والصناديق
+BESTIARY (32/32)	دليل الوحوش (32/32)
+ACHIEVEMENTS (10/34)	الإنجازات (10/34)
 ATLAS	الأطلس
 RESTART	إعادة البدء
 MAIN MENU	القائمة الرئيسية

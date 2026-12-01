@@ -45,6 +45,9 @@ namespace LostRealms {
    if(weights==null||weights.Length!=vertices.Length){SnapByBake();return;}
    foreach(int b in usedBones){var t=bones[b];skinning[b]=t?t.localToWorldMatrix*bindposes[b]:skin.transform.localToWorldMatrix;}
    bool body=stoneBrute||(visual&&visual.CurrentState=="death");
+   // Whole-body poses (death, the rock brute) keep the exact original full bake: a vertex sample can miss a
+   // low extremity on a large boss. They are short-lived (death) or a single boss, so the cost stays small.
+   if(body){SnapByBake();return;}
    float floor=float.PositiveInfinity;
    foreach(int i in body?bodySamples:samples){
     var w=weights[i];var v=vertices[i];

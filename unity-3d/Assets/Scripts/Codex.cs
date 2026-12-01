@@ -140,7 +140,7 @@ namespace LostRealms {
 
  // Lightweight watcher: unlocks achievements, toasts them and flushes dirty codex data to disk.
  public sealed class CodexTracker:MonoBehaviour {
-  float nextCheck,nextFlush;
+  float nextCheck,nextFlush,pendingSince;string pendingToast;
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
   static void Boot(){var go=new GameObject("Codex tracker");DontDestroyOnLoad(go);go.AddComponent<CodexTracker>();}
   void Update(){
@@ -151,9 +151,12 @@ namespace LostRealms {
     var fresh=Codex.Unlock(g.Save);
     if(fresh.Count>0){
      var a=fresh[0];string reward=(a.RewardGold>0?"+"+a.RewardGold+" Gold":"")+(a.RewardGems>0?"  +"+a.RewardGems+" Gems":"");
-     g.Tell("Achievement unlocked: "+a.Title+"   "+reward+(fresh.Count>1?"   (+"+(fresh.Count-1)+" more)":""),4.5f);
-     g.Sound("upgrade");
+     // Queued, not told at once: a toast used to overwrite a story line (e.g. an observatory record) mid-read.
+     pendingToast="Achievement unlocked: "+a.Title+"   "+reward+(fresh.Count>1?"   (+"+(fresh.Count-1)+" more)":"");pendingSince=now;
     }
+   }
+   if(pendingToast!=null&&(!g.NoticeActive||now-pendingSince>6f)){
+    g.Tell(pendingToast,4.5f);g.Sound("upgrade");pendingToast=null;
    }
    if(Codex.Dirty&&now>=nextFlush){nextFlush=now+5f;Codex.Dirty=false;g.Persist();}
   }

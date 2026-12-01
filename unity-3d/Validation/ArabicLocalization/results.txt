@@ -66,7 +66,7 @@ PASS Dynamic template round-trip text.234951514282
 PASS Dynamic template round-trip text.6b4683c06154
 PASS Dynamic template round-trip phone.942
 PASS All dynamic UI templates are exercised
-PASS Bundled font covers every shaped Arabic glyph (18309 occurrences); missing=
+PASS Bundled font covers every shaped Arabic glyph (18800 occurrences); missing=
 PASS Developer Mode still activates
 PASS Developer Mode restoration keeps language preference
 PASS World labels are bound for live language updates

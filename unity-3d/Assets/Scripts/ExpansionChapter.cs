@@ -287,8 +287,9 @@ namespace LostRealms {
    if(level==6&&Ready&&g.Elapsed>=shortcutCooldown){
     if(shortcutNeedsExit&&!Near(shortcutStart,1.5f)&&!Near(shortcutEnd,1.5f))shortcutNeedsExit=false;
     Transform source=shortcutNeedsExit?null:Near(shortcutStart,1.5f)?shortcutStart:Near(shortcutEnd,1.5f)?shortcutEnd:null;
-    bool clear=source&&g.Player.Grounded&&g.Player.HorizontalSpeed<.5f&&!g.Enemies.Exists(e=>e&&e.Health>0&&Vector3.Distance(e.transform.position,g.Player.transform.position)<5f);
-    shortcutDwell=clear?shortcutDwell+Time.deltaTime:0;
+    // Leaving the passage or a foe within 5 m resets; a knock or stumble on it only pauses the dwell.
+    bool safe=source&&!g.Enemies.Exists(e=>e&&e.Health>0&&Vector3.Distance(e.transform.position,g.Player.transform.position)<5f);
+    if(!safe)shortcutDwell=0;else if(g.Player.Grounded&&g.Player.HorizontalSpeed<.5f)shortcutDwell+=Time.deltaTime;
     InteractionCountdown.Report(source,shortcutDwell,1.2f,"TRAVELLING");
     if(source)hint="Stand still in the return passage to use the shortcut.";
     if(shortcutDwell>=1.2f){var destination=source==shortcutStart?shortcutEnd:shortcutStart;g.Player.Warp(destination.position+Vector3.up*.05f);shortcutCooldown=g.Elapsed+3f;shortcutDwell=0;shortcutNeedsExit=true;g.Sound("respawn");g.Tell("Temple return passage crossed. Step away before using it again.",3f);}
@@ -298,7 +299,10 @@ namespace LostRealms {
  }
  public sealed class ExpansionNode:MonoBehaviour {
   public ExpansionChapter Owner;public int Order,Element=-1;public bool Completed,WaveStarted;public float DwellTime=.85f;public readonly List<Enemy> Guards=new List<Enemy>();float dwell;
-  void Update(){var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||Completed||!g.Player)return;bool ready=Owner.CanActivate(this)&&g.Player.Grounded&&g.Player.HorizontalSpeed<.5f&&ExpansionChapter.NearPointOrModel(g.Player.transform.position,transform,1.65f);dwell=ready?dwell+Time.deltaTime:0;float duration=DwellTime*BuildProgression.ChannelMultiplier(g.Save);InteractionCountdown.Report(transform,dwell,duration,"RESTORING");if(dwell>=duration)Owner.Complete(this);}
+  void Update(){var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||Completed||!g.Player)return;// Leaving the node (or it becoming invalid) resets the channel; a knock or stumble while still on it only
+   // pauses it. A dart or wind hit used to reset a 2.5 s ritual to zero (chapter 13 node 2 sits in range of one).
+   bool onNode=Owner.CanActivate(this)&&ExpansionChapter.NearPointOrModel(g.Player.transform.position,transform,1.65f);bool steady=g.Player.Grounded&&g.Player.HorizontalSpeed<.5f;
+   if(!onNode)dwell=0;else if(steady)dwell+=Time.deltaTime;float duration=DwellTime*BuildProgression.ChannelMultiplier(g.Save);InteractionCountdown.Report(transform,dwell,duration,"RESTORING");if(dwell>=duration)Owner.Complete(this);}
   public void MarkRestored(){ObjectiveRestoration.Activate(gameObject);}
 
  }

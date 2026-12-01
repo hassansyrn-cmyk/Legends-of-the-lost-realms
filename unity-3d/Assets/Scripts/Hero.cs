@@ -27,8 +27,9 @@ namespace LostRealms {
   public bool Attacking=>RealmGame.I!=null&&RealmGame.I.Elapsed<attackReady-.06f;
   public bool Pulling=>RealmGame.I!=null&&RealmGame.I.Elapsed<pullUntil;
   public bool Plunging=>plunging;
+  public float EnergyRegenMultiplier=1f;
   public void ApplySkin(SkinDefinition skin,bool reEquipWeapon=true){
-   MoveSpeedMultiplier=skin.SpeedMult;
+   MoveSpeedMultiplier=skin.SpeedMult;EnergyRegenMultiplier=skin.EnergyRegenMult>0f?skin.EnergyRegenMult:1f;
    int baseHp=5+(RealmGame.I!=null?RealmGame.I.Save.healthRank:0);
    int prevMax=MaxHealth;
    MaxHealth=Mathf.Max(1,baseHp+skin.BonusHealth);
@@ -132,6 +133,9 @@ namespace LostRealms {
    // spikes no longer move Aster farther (the old dt clamp) or make the
    // controller skip collision layers.
    float dt=Time.fixedDeltaTime;
+   // Passive Aether regen (documented design; it had gone missing, so AETHER ranks and outfit regen did
+   // nothing): 12/s base, +4/s per AETHER rank, times the outfit's EnergyRegenMult.
+   if(Health>0)Energy=Mathf.Min(100f,Energy+dt*(12f+4f*g.Save.aetherRank)*EnergyRegenMultiplier);
    Vector3 wish=moveWish;
 
    // Grounding and Jump Grace (Coyote time)
