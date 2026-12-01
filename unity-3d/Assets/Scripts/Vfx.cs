@@ -6,11 +6,23 @@ namespace LostRealms {
  // eric_*, Mayker slash = mayker_*) so every effect is optional at build
  // time: if a prefab is missing, Play() silently returns null.
  public static class Vfx {
+  // Shared tinted sprite materials for projectile trails. Each bolt used to make
+  // (and leak) its own material plus a Shader.Find per shot.
+  static readonly System.Collections.Generic.Dictionary<(Texture,Color32),Material> tinted=new System.Collections.Generic.Dictionary<(Texture,Color32),Material>();static Shader sprite;
+  public static Material TintedSprite(Texture texture,Color color){var key=(texture,(Color32)color);if(tinted.TryGetValue(key,out var m)&&m)return m;if(!sprite)sprite=Shader.Find("Sprites/Default");m=new Material(sprite){name="Shared tinted sprite",mainTexture=texture,color=color};tinted[key]=m;return m;}
   static readonly Dictionary<string,GameObject> cache=new Dictionary<string,GameObject>();
   static readonly Dictionary<Material,Material> repairedMaterials=new Dictionary<Material,Material>();
+  // Each prefab is loaded and repaired ONCE into a hidden template; Play/Attach clone the
+  // template, so a hit no longer re-walks every particle system and renderer (and allocates).
+  static Transform templates;
+  public static GameObject Preload(string key)=>Load(key);
   static GameObject Load(string key){
-   if(cache.TryGetValue(key,out var prefab)&&prefab)return prefab;
-   prefab=Resources.Load<GameObject>("VFX/"+key);
+   if(cache.TryGetValue(key,out var prefab)){if(prefab)return prefab;if(ReferenceEquals(prefab,null))return null;}
+   var source=Resources.Load<GameObject>("VFX/"+key);
+   if(source){
+    if(!templates){var root=new GameObject("VFX templates");root.SetActive(false);Object.DontDestroyOnLoad(root);templates=root.transform;}
+    prefab=Object.Instantiate(source,templates);prefab.name=key;Repair(prefab);
+   }
    cache[key]=prefab;return prefab;
   }
   public static GameObject Play(string key,Vector3 pos,Quaternion rotation=default,float scale=1f,Transform parent=null){
@@ -19,7 +31,6 @@ namespace LostRealms {
    if(rotation==default)rotation=Quaternion.identity;
    var go=Object.Instantiate(prefab,pos,rotation,host);
    go.transform.localScale=Vector3.one*scale;
-   Repair(go);
    var kill=go.AddComponent<VfxKill>();
    kill.Life=LifeOf(go,scale);
    return go;
@@ -30,7 +41,6 @@ namespace LostRealms {
    var go=Object.Instantiate(prefab,parent);
    go.transform.localPosition=localPos;
    go.transform.localScale=new Vector3(localScale.x,localScale.y,localScale.z);
-   Repair(go);
    var kill=go.AddComponent<VfxKill>();
    kill.Life=LifeOf(go,1f);
    return go;
@@ -47,10 +57,11 @@ namespace LostRealms {
     var force=ps.forceOverLifetime;
     if(force.enabled&&(force.x.mode!=force.y.mode||force.x.mode!=force.z.mode)){force.x=PairedCurves(force.x);force.y=PairedCurves(force.y);force.z=PairedCurves(force.z);}
    }
-   foreach(var r in go.GetComponentsInChildren<Renderer>(true)){
-    var m=r.sharedMaterial;if(!m)continue;
-    var sh=m.shader;string n=sh?sh.name:"";
-    if(n.StartsWith("Sprites/")||n.StartsWith("Unlit/")||n.StartsWith("LostRealms/VfxAdditive"))continue;
+   foreach(var r in go.GetComponentsInChildren<Renderer>(true)){var m=r.sharedMaterial;if(m)r.sharedMaterial=RepairedMaterial(m);}
+  }
+  public static Material RepairedMaterial(Material m){
+    if(!m)return m;if(repairedMaterials.TryGetValue(m,out var known)&&known)return known;var sh=m.shader;string n=sh?sh.name:"";
+    if(n.StartsWith("Sprites/")||n.StartsWith("Unlit/")||n.StartsWith("LostRealms/VfxAdditive"))return m;
     Texture tex=m.HasProperty("_MainTex")?m.GetTexture("_MainTex"):(m.HasProperty("_BaseMap")?m.GetTexture("_BaseMap"):null);
     Color col=m.HasProperty("_TintColor")?m.GetColor("_TintColor"):(m.HasProperty("_Color")?m.GetColor("_Color"):(m.HasProperty("_BaseColor")?m.GetColor("_BaseColor"):Color.white));
     bool isAdd=n.IndexOf("Additive",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Add",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("Additive",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("glow",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("beam",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("flame",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("decal",System.StringComparison.OrdinalIgnoreCase)>=0||m.name.IndexOf("ring",System.StringComparison.OrdinalIgnoreCase)>=0||n.StartsWith("Eric/");
@@ -67,8 +78,7 @@ namespace LostRealms {
      }
      repairedMaterials[m]=nm;
     }
-    r.sharedMaterial=nm;
-   }
+    return nm;
   }
   static ParticleSystem.MinMaxCurve PairedCurves(ParticleSystem.MinMaxCurve source){
    if(source.mode==ParticleSystemCurveMode.TwoCurves)return source;

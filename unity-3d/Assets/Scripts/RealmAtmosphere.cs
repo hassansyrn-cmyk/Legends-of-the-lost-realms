@@ -31,7 +31,7 @@ Color[] sunColors={new Color(1f,.94f,.82f),new Color(1f,.86f,.69f),new Color(.82
    RenderSettings.ambientEquatorColor=Color.Lerp(fogColors[realm],Color.white,.12f);
    RenderSettings.ambientGroundColor=Color.Lerp(skyColors[realm],Color.black,.32f);
    RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogColor=fogColors[realm];RenderSettings.fogDensity=realm==2?.0073f:realm==3?.012f:.0085f;
-   QualitySettings.shadowDistance=28;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.shadowProjection=ShadowProjection.StableFit;
+   QualitySettings.shadowDistance=Mathf.Max(1f,RealmGraphics.ShadowDistance);if(RealmGraphics.Current>=RealmGraphics.Tier.High)QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.shadowProjection=ShadowProjection.StableFit;
    if(Camera.main){Camera.main.clearFlags=CameraClearFlags.Skybox;Camera.main.backgroundColor=fogColors[realm];Camera.main.allowHDR=false;}
    CreateHorizon(skyColors[realm],fogColors[realm]);CreateRouteLandmarks();CreateAmbientMotes();
    CreateSky(fogColors[realm]);CreateCloudSea();CreateFloatingIslets();

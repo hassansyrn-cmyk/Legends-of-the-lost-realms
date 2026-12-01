@@ -1,0 +1,16 @@
+Frame cost census (2026-12-01 13:45, quality=Ultra, tag=after2)
+chapter | cpu ms avg/p95 | batches | setpass | tris k | GC KB/frame | renderers(active) | skinned | animators | lights rt/shadow | particle sys playing | colliders | behaviours | GOs | materials(load→+10s) | GOs(+10s)
+1 | 1.33/2.72 | 0 | 0 | 0 | 1.5 | 625(0 visible) | 9 | 9 | 5/1 | 36/39 | 189 | 205 | 1199 | 229→237 | 1269
+  behaviour types: RealmPickup×41, AshPuff×34, BreakableCrate×22, CharacterVisual×10, Enemy×9, EnemyAura×9, EnemyFlinch×9, GemVisual×8, VfxKill×7, RealmPhysicsProp×5, PushableBlock×5, ImpactMark×4, LocalizedWorldText×3, RealmAether×3, ExpansionBillboard×3, RealmCheckpoint×2, EnemyDeathFall×2, RealmHeal×2
+3 | 1.37/2.58 | 0 | 0 | 0 | 2.6 | 564(0 visible) | 7 | 4 | 5/1 | 52/55 | 136 | 230 | 1171 | 273→276 | 1130
+4 | 0.98/1.67 | 0 | 0 | 0 | 1.2 | 327(0 visible) | 8 | 5 | 4/1 | 25/31 | 86 | 118 | 863 | 241→244 | 847
+6 | 2.21/4.41 | 0 | 0 | 0 | 2.2 | 580(0 visible) | 13 | 9 | 5/1 | 49/53 | 141 | 251 | 1554 | 324→328 | 1489
+9 | 2.51/4.29 | 0 | 0 | 0 | 2.8 | 749(0 visible) | 39 | 6 | 6/1 | 113/132 | 175 | 262 | 1732 | 358→364 | 1542
+12 | 2.53/5.45 | 0 | 0 | 0 | 4.1 | 745(0 visible) | 17 | 8 | 6/1 | 93/101 | 143 | 281 | 2421 | 399→406 | 2022
+15 | 1.46/2.90 | 0 | 0 | 0 | 1.8 | 544(0 visible) | 12 | 5 | 5/1 | 32/104 | 88 | 205 | 1399 | 333→336 | 1432
+16 | 1.77/2.91 | 0 | 0 | 0 | 1.5 | 484(0 visible) | 15 | 13 | 7/1 | 11/11 | 130 | 238 | 1411 | 322→322 | 1396
+19 | 1.93/3.48 | 0 | 0 | 0 | 1.8 | 505(0 visible) | 15 | 12 | 7/1 | 11/11 | 137 | 241 | 1445 | 322→322 | 1433
+21 | 2.73/7.64 | 0 | 0 | 0 | 2.2 | 453(0 visible) | 23 | 17 | 7/1 | 9/15 | 147 | 273 | 1533 | 367→368 | 1533
+24 | 5.26/12.88 | 0 | 0 | 0 | 3.2 | 477(0 visible) | 26 | 20 | 7/1 | 11/19 | 152 | 292 | 1695 | 372→372 | 1699
+25 | 5.67/13.23 | 0 | 0 | 0 | 3.8 | 472(0 visible) | 27 | 22 | 6/1 | 5/13 | 149 | 285 | 1668 | 377→377 | 1666
+Main-thread recorder last=1.60ms

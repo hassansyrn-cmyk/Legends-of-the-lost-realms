@@ -136,11 +136,14 @@ static void PlaceVillage(Transform island,int realm,float width,float length,Sys
     // Strict deck query shared by the settle pass and the organization sweep
     // (so both converge): island-owned scenery/deck only — never props,
     // traps, enemies or pickups, and never the tested prop itself.
+    static RaycastHit[] deckHits=new RaycastHit[64];
     public static bool TryDeckSurface(Transform island,float x,float z,Transform ignoreRoot,out float localY){
      localY=.02f;
-     var hits=Physics.RaycastAll(island.TransformPoint(new Vector3(x,8f,z)),Vector3.down,20f,~0,QueryTriggerInteraction.Ignore);
+     // Non-allocating: enemies call this every frame via DeckAhead.
+     int count=Physics.RaycastNonAlloc(island.TransformPoint(new Vector3(x,8f,z)),Vector3.down,deckHits,20f,~0,QueryTriggerInteraction.Ignore);
+     if(count==deckHits.Length){deckHits=new RaycastHit[deckHits.Length*2];count=Physics.RaycastNonAlloc(island.TransformPoint(new Vector3(x,8f,z)),Vector3.down,deckHits,20f,~0,QueryTriggerInteraction.Ignore);}
      float bestY=float.NegativeInfinity;bool found=false;
-     foreach(var h in hits){
+     for(int k=0;k<count;k++){var h=deckHits[k];
       if(!IsDeckHit(h,island,ignoreRoot))continue;
       if(h.normal.y<.55f)continue;
       float ly=island.InverseTransformPoint(h.point).y;
@@ -155,10 +158,10 @@ static void PlaceVillage(Transform island,int realm,float width,float length,Sys
      if(!t||(ignoreRoot&&(t==ignoreRoot||t.IsChildOf(ignoreRoot))))return false;
      var renderer=h.collider.GetComponent<Renderer>();
      if(!(h.collider is MeshCollider)&&renderer&&!renderer.enabled)return false;
-     if(h.collider.name.StartsWith("Walkable")&&t.IsChildOf(island))return true;
+     if(h.collider.name.StartsWith("Walkable",System.StringComparison.Ordinal)&&t.IsChildOf(island))return true;
      while(t!=null&&t!=island){
       var n=t.name;
-      if(n.StartsWith("Prop ")||n.StartsWith("Breakable")||n.StartsWith("Pushable")||n.StartsWith("Adventure ")||n.StartsWith("Crypt ")||n.StartsWith("Optional trial")||n.StartsWith("Gate key")||n.StartsWith("Hidden supply")||n.StartsWith("Watchkeeper")||n.StartsWith("Checkpoint")||n=="SolidCollider"||n.StartsWith("PuzzleModel"))return false;
+      if(n.StartsWith("Prop ",System.StringComparison.Ordinal)||n.StartsWith("Breakable",System.StringComparison.Ordinal)||n.StartsWith("Pushable",System.StringComparison.Ordinal)||n.StartsWith("Adventure ",System.StringComparison.Ordinal)||n.StartsWith("Crypt ",System.StringComparison.Ordinal)||n.StartsWith("Optional trial",System.StringComparison.Ordinal)||n.StartsWith("Gate key",System.StringComparison.Ordinal)||n.StartsWith("Hidden supply",System.StringComparison.Ordinal)||n.StartsWith("Watchkeeper",System.StringComparison.Ordinal)||n.StartsWith("Checkpoint",System.StringComparison.Ordinal)||n=="SolidCollider"||n.StartsWith("PuzzleModel",System.StringComparison.Ordinal))return false;
       if(t.GetComponent<Enemy>()||t.GetComponent<RealmHeal>()||t.GetComponent<RealmAether>()||t.GetComponent<WeaponDrop>())return false;
       if(t.GetComponent<SawTrap>()||t.GetComponent<FloorBladeTrap>()||t.GetComponent<SpikeTrap>()||t.GetComponent<PendulumTrap>()||t.GetComponent<FireGeyser>()||t.GetComponent<CrusherPillar>()||t.GetComponent<DartTurret>()||t.GetComponent<RollingBoulder>()||t.GetComponent<WindVent>()||t.GetComponent<FlameBrazier>()||t.GetComponent<FrostTotem>()||t.GetComponent<SerpentStatue>())return false;
       t=t.parent;

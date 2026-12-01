@@ -1,0 +1,32 @@
+Frame cost census (2026-12-01 13:38, quality=Ultra, tag=gc)
+chapter | cpu ms avg/p95 | batches | setpass | tris k | GC KB/frame | renderers(active) | skinned | animators | lights rt/shadow | particle sys playing | colliders | behaviours | GOs | materials(load→+10s) | GOs(+10s)
+4 | 1.29/2.19 | 0 | 0 | 0 | 22.1 | 372(0 visible) | 8 | 5 | 4/1 | 29/35 | 86 | 155 | 847 | 222→228 | 894
+  behaviour types: AshPuff×34, RealmPickup×30, GemVisual×7, CharacterVisual×6, VfxKill×6, BreakableCrate×5, Enemy×5, EnemyFlinch×5, MovingIsland×5, EnemyAura×5, LocalizedWorldText×3, ExpansionBillboard×3, ImpactMark×3, ExpansionNode×2, CheckpointVisual×2, SawTrap×2, RealmAether×2, RealmCheckpoint×2
+  GC baseline 17.7 KB/frame
+    17.4 KB/frame  Enemyx4
+    3.7 KB/frame  WeaponDropx1
+    3.4 KB/frame  EnemyIdleMotionx1
+    3.1 KB/frame  CharacterVisualx5
+    3.0 KB/frame  RealmPostFxx1
+    3.0 KB/frame  FollowCamerax1
+    2.8 KB/frame  CrumblePlatformx1
+    2.6 KB/frame  SpeedRingx1
+    2.5 KB/frame  BouncePadx1
+    2.5 KB/frame  RealmAetherx2
+    2.4 KB/frame  RealmAudiox1
+    2.3 KB/frame  RealmAtmospherex1
+12 | 4.19/7.24 | 0 | 0 | 0 | 114.0 | 772(0 visible) | 17 | 8 | 6/1 | 86/100 | 143 | 289 | 2418 | 342→349 | 2049
+  GC baseline 79.1 KB/frame
+    78.5 KB/frame  Enemyx12
+    35.3 KB/frame  CrusherPillarx1
+    33.4 KB/frame  FlameBrazierx1
+    33.0 KB/frame  ExplorationPhysicsStepx1
+    32.6 KB/frame  RealmAetherx4
+    32.4 KB/frame  DartTurretx1
+    31.3 KB/frame  RealmHealx4
+    30.3 KB/frame  RealmPostFxx1
+    30.0 KB/frame  PendulumTrapx3
+    29.9 KB/frame  FloorBladeTrapx3
+    29.9 KB/frame  RollingBoulderx1
+    29.8 KB/frame  ExpansionNodex3
+Main-thread recorder last=3.68ms

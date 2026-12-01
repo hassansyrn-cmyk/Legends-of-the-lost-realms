@@ -18,7 +18,45 @@ namespace LostRealms {
    front.playOnAwake=back.playOnAwake=false;front.loop=back.loop=true;front.volume=back.volume=0;
    for(int i=0;i<voices.Length;i++){voices[i]=gameObject.AddComponent<AudioSource>();voices[i].playOnAwake=false;voices[i].spatialBlend=0;}
   }
+  // Variant groups ported from the open-world game's OpenWorldSoundBank (same sfx_ keys): several clips per
+  // event, picked at random but never the same clip twice in a row. Paths are under Resources/Audio.
+  // Combat/Magic/Enemies/Traps clips come from the open-world project (Manus AI SFX batches; commercial terms
+  // "verify before release" in its LICENSES.md).
+  static readonly Dictionary<string,string[]> Groups=new Dictionary<string,string[]>{
+   {"sfx_attack_slash_1",new[]{"sfx_attack_slash_1","Combat/combat_sword_slash_04"}},{"sfx_attack_slash_2",new[]{"sfx_attack_slash_2","Combat/combat_sword_slash_04"}},{"sfx_attack_slash_3",new[]{"sfx_attack_slash_3","Combat/combat_sword_slash_04"}},
+   {"sfx_attack_chop_1",new[]{"sfx_attack_chop_1","Combat/combat_sword_slash_04"}},{"sfx_attack_chop_2",new[]{"sfx_attack_chop_2","Combat/combat_sword_slash_04"}},{"sfx_attack_chop_3",new[]{"sfx_attack_chop_3","Combat/combat_sword_slash_04"}},
+   {"sfx_sword_slash",new[]{"sfx_sword_slash","Combat/combat_sword_slash_04"}},
+   {"sfx_impact",new[]{"sfx_impact","Combat/combat_sword_hit_monster_01"}},
+   {"sfx_blade",new[]{"sfx_blade","Combat/combat_sword_spar_01","Combat/combat_sword_spar_02"}},
+   {"sfx_parry_clang",new[]{"Enemies/Skeletons/skel_shield_block_a","Enemies/Skeletons/skel_shield_block_b","Enemies/Skeletons/skel_shield_block_c"}},
+   {"sfx_ember_cast",new[]{"Magic/magic_fireball_launch_01"}},{"sfx_frost_cast",new[]{"Magic/magic_ice_storm_01","Magic/magic_ice_storm_02"}},{"sfx_gale_cast",new[]{"Magic/magic_wind_cast_01"}},
+   {"sfx_trap_fire",new[]{"Magic/magic_fire_ignite_01"}},{"sfx_trap_frost",new[]{"Magic/magic_ice_storm_01"}},{"sfx_astral_pulse",new[]{"Magic/magic_burst_01"}},
+   {"sfx_checkpoint",new[]{"Magic/magic_portal_soft_01"}},{"sfx_upgrade",new[]{"Magic/magic_shimmer_elegant_01"}},{"sfx_weapon_pickup",new[]{"Magic/magic_shimmer_pickup_01"}},{"sfx_discover",new[]{"Magic/magic_reveal_epic_02"}},
+   {"sfx_trap_dart",new[]{"sfx_trap_dart","Traps/trap_dart_fire_a","Traps/trap_dart_fire_b","Traps/trap_dart_fire_c"}},
+   {"sfx_trap_boulder",new[]{"sfx_trap_boulder","Traps/trap_boulder_release_a","Traps/trap_boulder_release_b","Traps/trap_boulder_release_c"}},
+   {"sfx_trap_spikes",new[]{"sfx_trap_spikes","Traps/trap_spike_extend_a","Traps/trap_spike_extend_b","Traps/trap_spike_extend_c"}},
+   {"sfx_trap_warning",new[]{"sfx_trap_warning","Traps/trap_telegraph_a","Traps/trap_telegraph_b","Traps/trap_telegraph_c"}},
+   {"sfx_enemy_defeat",new[]{"sfx_enemy_defeat","Enemies/Monster/enemy_defeat_01","Enemies/Monster/enemy_defeat_02","Enemies/Monster/enemy_defeat_03"}},
+   {"sfx_enemy_warning_goblin",new[]{"Enemies/Goblin/goblin_laugh_01","Enemies/Goblin/goblin_laugh_02","Enemies/Goblin/goblin_scream_01","Enemies/Goblin/goblin_scream_02"}},
+   {"sfx_enemy_defeat_goblin",new[]{"Enemies/Goblin/goblin_scream_03","Enemies/Goblin/goblin_scream_04"}},
+   {"sfx_enemy_warning_skeleton",new[]{"Enemies/Skeletons/skel_alert_a","Enemies/Skeletons/skel_alert_b","Enemies/Skeletons/skel_alert_c"}},
+   {"sfx_enemy_defeat_skeleton",new[]{"Enemies/Skeletons/skel_death_collapse_a","Enemies/Skeletons/skel_death_collapse_b","Enemies/Skeletons/skel_death_collapse_c","Enemies/Skeletons/skel_undead_death_01"}},
+   {"sfx_enemy_hurt_skeleton",new[]{"Enemies/Skeletons/skel_hurt_a","Enemies/Skeletons/skel_hurt_b","Enemies/Skeletons/skel_hurt_c"}},
+   {"sfx_enemy_warning_monster",new[]{"Enemies/Monster/monster_growl_guttural_01","Enemies/Monster/monster_growl_guttural_02","Enemies/Monster/monster_mini_roar_01"}},
+  };
+  readonly Dictionary<string,AudioClip[]> groupClips=new Dictionary<string,AudioClip[]>();readonly Dictionary<string,int> lastPick=new Dictionary<string,int>();
+  public static IEnumerable<string> GroupKeys=>Groups.Keys;public static int GroupSize(string key)=>Groups[key].Length;
+  public AudioClip[] GroupClips(string key){
+   if(groupClips.TryGetValue(key,out var set))return set;
+   var list=new List<AudioClip>();foreach(var p in Groups[key]){var c=Resources.Load<AudioClip>("Audio/"+p);if(c)list.Add(c);}
+   set=list.ToArray();groupClips[key]=set;return set;
+  }
+  AudioClip Pick(string key){
+   var set=GroupClips(key);if(set.Length==0)return null;if(set.Length==1)return set[0];
+   int i;if(lastPick.TryGetValue(key,out int last)){i=variation.Next(set.Length-1);if(i>=last)i++;}else i=variation.Next(set.Length);lastPick[key]=i;return set[i];
+  }
     AudioClip Clip(string key){
+     if(Groups.ContainsKey(key)){var picked=Pick(key);if(picked)return picked;}
      if(key=="sfx_boss")key="sfx_trap_crush";
      if(key=="sfx_boss_roar")key+="_"+(game&&game.Realm==3?21:8+(game?game.Realm:0));
      if(!clips.TryGetValue(key,out var clip)){
@@ -64,9 +102,9 @@ namespace LostRealms {
    public void Play(string name,float volumeScale=1f,float pitchMul=1f){
     if(!game||!game.Save.sound)return;
     float now=Time.unscaledTime;
-    bool frequent=name=="step"||name=="step2"||name=="coin"||name=="impact"||name=="enemy_warning";
-    float spacing=name.StartsWith("trap_")?.18f:name=="enemy_warning"?.18f:name=="step"||name=="step2"?.12f:frequent?.055f:.025f;
-    if(name=="enemy_warning"){
+    bool frequent=name=="step"||name=="step2"||name=="coin"||name=="impact"||name.StartsWith("enemy_warning");
+    float spacing=name.StartsWith("trap_")?.18f:name.StartsWith("enemy_warning")?.18f:name=="step"||name=="step2"?.12f:frequent?.055f:.025f;
+    if(name.StartsWith("enemy_warning")){
      int activeWarn=0;
      for(int w=0;w<voices.Length;w++)if(voices[w].isPlaying&&priorities[w]==1)activeWarn++;
      if(activeWarn>=1)return;
@@ -79,9 +117,9 @@ namespace LostRealms {
     if(slot<0){for(int i=0;i<voices.Length;i++)if(priorities[i]<priority&&(slot<0||priorities[i]<priorities[slot]))slot=i;}
     if(slot<0)return;
     var voice=voices[slot];voice.Stop();voice.clip=clip;priorities[slot]=priority;
-    bool vary=name.StartsWith("attack_")||name.StartsWith("trap_")||frequent||name=="blade"||name=="sword_slash"||name=="punch"||name=="enemy_dash"||name=="enemy_defeat"||name=="player_dash";
+    bool vary=name.StartsWith("attack_")||name.StartsWith("trap_")||frequent||name=="blade"||name=="sword_slash"||name=="punch"||name=="enemy_dash"||name.StartsWith("enemy_defeat")||name.StartsWith("enemy_hurt")||name=="parry_clang"||name=="player_dash";
     voice.pitch=(vary?.94f+(float)variation.NextDouble()*.12f:1f)*pitchMul;
-    float baseVol=(name.StartsWith("boss")?.85f:(name=="step"||name=="step2")?.32f:name=="enemy_warning"?.42f:priority==3?.78f:.62f)*(vary?.92f+(float)variation.NextDouble()*.08f:1f);
+    float baseVol=(name.StartsWith("boss")?.85f:(name=="step"||name=="step2")?.32f:name.StartsWith("enemy_warning")?.42f:priority==3?.78f:.62f)*(vary?.92f+(float)variation.NextDouble()*.08f:1f);
     voice.volume=baseVol*volumeScale;
     voice.priority=priority==3?48:priority==2?96:160;voice.Play();
    }

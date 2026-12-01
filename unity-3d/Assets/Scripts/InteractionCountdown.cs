@@ -3,6 +3,7 @@ using UnityEngine;
 namespace LostRealms {
  // Displays the interaction's own timer; it never advances gameplay independently.
  public sealed class InteractionCountdown:MonoBehaviour {
+  void Awake(){useGUILayout=false;} // no GUILayout here: skip the extra Layout OnGUI pass
   public float RemainingSeconds {get;private set;}
   public float RemainingFraction {get;private set;}
   public string Caption {get;private set;}

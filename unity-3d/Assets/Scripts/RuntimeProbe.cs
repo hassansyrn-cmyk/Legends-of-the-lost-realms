@@ -17,6 +17,21 @@ namespace LostRealms {
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-stage2Focused")>=0){yield return null;yield return ExpansionStage2Checks.Run(Check);Check(runtimeErrors==0,"Stage 2 checks emit no runtime errors");Debug.Log("EXPANSION_STAGE2_TESTS_PASSED "+assertions);Quit(0);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-expansionFocused")>=0){yield return null;yield return ExpansionChecks.Run(Check,value=>move=value,()=>jump=true);Check(runtimeErrors==0,"Expansion checks emit no runtime errors");Debug.Log("EXPANSION_STAGE1_TESTS_PASSED "+assertions);Quit(0);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-guardianOnly")>=0){yield return null;yield return GuardianCombatChecks.Run(Check);Check(runtimeErrors==0,"Guardian patterns emit no runtime errors");Debug.Log("GUARDIAN_PATTERN_TESTS_PASSED "+assertions);Quit(0);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-combatFxFocused")>=0){
+    // Open-world combat SFX/VFX port: sound groups resolve, elemental deaths and dash afterimages run clean.
+    yield return null;yield return ArsenalChecks.Run(Check);
+    var fxg=RealmGame.I;fxg.LoadLevel(3);yield return new WaitForSeconds(.5f);fxg.Player.Health=10000;
+    foreach(int fxEl in new[]{1,0,2,-1}){
+     var fxFoe=fxg.Enemies.Find(e=>e&&!e.Boss&&e.Health>0);Check(fxFoe,"Combat FX: a foe exists for element "+fxEl);
+     Vector3 fxAt=fxFoe.transform.position;fxFoe.Hit(9999,fxEl,fxEl>=0,Vector3.forward);yield return new WaitForSeconds(.4f);if(fxEl>=0)SnapFx(fxAt,fxg.Player.transform.forward,"death-"+(fxEl==0?"ember":fxEl==1?"frost":"gale"));yield return new WaitForSeconds(2.4f);
+     Check(!fxFoe,"Combat FX: elemental death "+fxEl+" finishes and removes the body");
+    }
+    fxg.Player.Warp(fxg.World.Spawn);yield return new WaitForSeconds(.3f);fxg.MoveInput=Vector2.up;fxg.DashPressed=true;yield return new WaitForSeconds(.2f);SnapFx(fxg.Player.transform.position,fxg.Player.transform.forward,"dash-afterimage");
+    var fxGhost=fxg.Player.GetComponent<DashAfterimage>();Check(fxGhost,"Combat FX: dash adds afterimages");
+    int fxLive=0;foreach(var t in fxg.World.GetComponentsInChildren<Transform>())if(t.name=="Dash afterimage")fxLive++;Check(fxLive>=1,"Combat FX: afterimage ghosts spawn ("+fxLive+")");
+    yield return new WaitForSeconds(.6f);
+    Check(runtimeErrors==0,"Combat FX checks emit no runtime errors");Debug.Log("COMBAT_FX_TESTS_PASSED "+assertions);Quit(0);yield break;
+   }
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-newEpicFocused")>=0){
     yield return null;yield return NewEpicChecks.Run(Check);yield return EpicPolishChecks.Run(Check);yield return GuardianCombatChecks.Run(Check);
     Check(runtimeErrors==0,"New asset checks emit no runtime errors");
@@ -238,6 +253,14 @@ g.LoadLevel(15);yield return new WaitForSeconds(.4f);g.Player.Warp(g.World.Route
    try{camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;tex=new Texture2D(1280,720,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,1280,720),0,0);tex.Apply();File.WriteAllBytes(path,tex.EncodeToPNG());}
    catch(Exception e){Debug.LogError("REALM_CAPTURE_FAILED: "+e.Message);Quit(1);throw;}
    finally{RenderTexture.active=previous;camera.targetTexture=target;Destroy(rt);if(tex)Destroy(tex);}
+  }
+  // Side-view evidence frame for the combat FX probe (Validation/CombatFx/<name>.png).
+  static void SnapFx(Vector3 focus,Vector3 facing,string name){
+   System.IO.Directory.CreateDirectory("Validation/CombatFx");var go=new GameObject("Combat FX camera");var cam=go.AddComponent<Camera>();
+   Vector3 side=Vector3.Cross(Vector3.up,facing.sqrMagnitude>.01f?facing.normalized:Vector3.forward);cam.transform.position=focus+side*4.2f+Vector3.up*1.6f;cam.transform.LookAt(focus+Vector3.up*.9f);cam.fieldOfView=50;cam.farClipPlane=200;
+   var rt=new RenderTexture(960,540,24);cam.targetTexture=rt;cam.Render();var prev=RenderTexture.active;RenderTexture.active=rt;
+   var tex=new Texture2D(960,540,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,960,540),0,0);tex.Apply();RenderTexture.active=prev;
+   System.IO.File.WriteAllBytes("Validation/CombatFx/"+name+".png",tex.EncodeToPNG());cam.targetTexture=null;Destroy(rt);Destroy(tex);Destroy(go);
   }
   static void Quit(int code){
 #if UNITY_EDITOR

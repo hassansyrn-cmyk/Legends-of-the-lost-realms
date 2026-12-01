@@ -51,6 +51,7 @@ namespace LostRealms {
  // existing attack facing assist so swings connect with the marked enemy. It never steers
  // movement or the camera.
  public sealed class SoftLock:MonoBehaviour {
+  void Awake(){useGUILayout=false;} // no GUILayout here: skip the extra Layout OnGUI pass
   public static Enemy Target{get;private set;}
   public const float AcquireRange=13f,KeepRange=16f,AssistRange=5.5f;
   float nextPick;

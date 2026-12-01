@@ -165,6 +165,7 @@ namespace LostRealms {
     if(!Grounded)airDashes--;
     if(canDodgeCancel){dashReady=0;attackReady=RealmGame.I.Elapsed;charging=false;plunging=false;}
     dashUntil=RealmGame.I.Elapsed+.22f;dodgeVisualUntil=RealmGame.I.Elapsed+.63f;dashReady=RealmGame.I.Elapsed+.9f;
+    if(RealmGraphics.Current!=RealmGraphics.Tier.Low){var ghosts=GetComponent<DashAfterimage>();if(!ghosts)ghosts=gameObject.AddComponent<DashAfterimage>();ghosts.Burst(RealmGame.ElementColors[Mathf.Clamp(Power,0,2)]);} // visual only (open-world afterimages)
     dodgeRewarded=false;
     immuneUntil=Mathf.Max(immuneUntil,dashUntil+.1f);
     attackReady=RealmGame.I.Elapsed;charging=false;
@@ -466,7 +467,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    var g=RealmGame.I;parryUntil=0;parryReady=g.Elapsed+.55f;
    if(g.Trial)g.Trial.PerfectDefense();
    if(g.Save!=null)g.Save.lifetimeParries++;
-   g.HitStop(.14f,.08f);g.CameraRig.Shake=.35f;g.Sound("impact");g.Haptic();
+   g.HitStop(.14f,.08f);g.CameraRig.Shake=.35f;g.Sound("impact");g.Sound("parry_clang");g.Haptic();
    BuildEffects.PerfectDefense(true);
    Energy=Mathf.Min(100,Energy+25+RealmGame.I.Save.tempoRank*5);counterUntil=g.Elapsed+1.8f;
    HitSpark.Burst(transform.position+Vector3.up*.95f,-transform.forward,new Color(1f,.96f,.72f),32);
@@ -648,7 +649,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
      main.loop=false;main.duration=10;main.startLifetime=.45f;main.startSpeed=0f;main.startSize=.35f+.08f*rank;main.maxParticles=24;main.startColor=color;main.simulationSpace=ParticleSystemSimulationSpace.World;
      var em=ps.emission;em.rateOverTime=28+10*rank;
      var sh=ps.shape;sh.enabled=false;
-     var pr=tr.GetComponent<ParticleSystemRenderer>();var tm=new Material(Shader.Find("Sprites/Default"));tm.mainTexture=smoke;tm.color=color;pr.material=tm;
+     var pr=tr.GetComponent<ParticleSystemRenderer>();pr.sharedMaterial=Vfx.TintedSprite(smoke,color);
      ps.Play();
     }
    }

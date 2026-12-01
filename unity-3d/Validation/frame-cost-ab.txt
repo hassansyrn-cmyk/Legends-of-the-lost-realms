@@ -1,0 +1,16 @@
+Frame cost census (2026-12-01 13:33, quality=Ultra, tag=ab)
+chapter | cpu ms avg/p95 | batches | setpass | tris k | GC KB/frame | renderers(active) | skinned | animators | lights rt/shadow | particle sys playing | colliders | behaviours | GOs | materials(load→+10s) | GOs(+10s)
+24 | 10.84/18.01 | 0 | 0 | 0 | 94.8 | 477(0 visible) | 26 | 20 | 7/1 | 11/19 | 152 | 292 | 1695 | 263→264 | 1699
+  behaviour types: MovingIsland×47, RealmPickup×38, CharacterVisual×24, EnemyFlinch×23, Enemy×23, EnemyAura×23, EnemyGroundPose×18, ExplorationSite×12, LocalizedWorldText×12, AstralFracture×7, VfxKill×7, ExpansionBillboard×6, ExplorationFind×5, EnemyIdleMotion×4, RealmCheckpoint×4, CheckpointVisual×4, GemVisual×3, AstralRoute×3
+  A/B baseline FixedBehaviourUpdate=7.55ms physics=0.14ms
+  without MovingIslandx47: FixedBehaviourUpdate=135.51ms physics=1.39ms
+  without Enemyx23: FixedBehaviourUpdate=0.09ms physics=0.01ms
+  without Herox1: FixedBehaviourUpdate=177.12ms physics=1.28ms
+  without ExplorationPhysicsStepx1: FixedBehaviourUpdate=16.91ms physics=0.26ms
+25 | 12.68/19.87 | 0 | 0 | 0 | 105.6 | 472(0 visible) | 27 | 22 | 6/1 | 5/13 | 149 | 285 | 1668 | 269→269 | 1666
+  A/B baseline FixedBehaviourUpdate=4.38ms physics=0.10ms
+  without MovingIslandx40: FixedBehaviourUpdate=178.06ms physics=1.39ms
+  without Enemyx24: FixedBehaviourUpdate=0.11ms physics=0.01ms
+  without Herox1: FixedBehaviourUpdate=11.21ms physics=0.20ms
+  without ExplorationPhysicsStepx1: FixedBehaviourUpdate=10.76ms physics=0.18ms
+Main-thread recorder last=2.30ms

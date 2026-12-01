@@ -25,6 +25,7 @@ namespace LostRealms {
     check(g.Audio.GetClip("sfx_attack_"+style+"_"+v),"Generated attack sound resolves: "+style+v);
    foreach(string kind in new[]{"warning","crush","dart","boulder","wind","fire","frost","poison","blade","spikes","saw_loop","fan_loop"})
     check(g.Audio.GetClip("sfx_trap_"+kind),"Generated trap sound resolves: "+kind);
+    foreach(var key in RealmAudio.GroupKeys)check(g.Audio.GroupClips(key).Length==RealmAudio.GroupSize(key),"Open-world sound group resolves every clip: "+key);
    check(ProjectileSweep.Hits(Vector3.left*3,Vector3.right*3,Vector3.zero,.6f,out float fraction)&&Mathf.Abs(fraction-.5f)<.001f,"Fast projectile sweep catches a player between frame endpoints");
    check(!ProjectileSweep.Hits(Vector3.left*3+Vector3.up*2,Vector3.right*3+Vector3.up*2,Vector3.zero,.6f,out fraction),"Projectile sweep preserves vertical misses");
    Vector3 origin=g.Player.transform.position+Vector3.up*5;

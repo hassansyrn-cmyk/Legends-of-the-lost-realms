@@ -9,7 +9,7 @@ namespace LostRealms {
   Vector3 desiredMotion,horizontalMotion,platformMotion;float verticalVelocity;
   static readonly float[] BossStepAngles={0f,35f,-35f,70f,-70f,100f,-100f};
   bool bodyMoved;
-  float bossBlockedTime;
+  float bossBlockedTime;int sleepSteps;
   public bool LocomotionMoving=>bodyMoved;
   void BuildBody(float height,float radius){
    Controller=gameObject.AddComponent<CharacterController>();
@@ -35,6 +35,9 @@ namespace LostRealms {
    verticalVelocity=Mathf.Max(-20f,verticalVelocity-(Mathf.Abs(verticalVelocity)<1.5f?11f:23f)*dt);
    float response=desiredMotion.sqrMagnitude<.001f?22f:grounded?18f:8f;
    horizontalMotion=Vector3.MoveTowards(horizontalMotion,desiredMotion,response*dt);
+   // Perf: a grounded, idle enemy far from Aster has nothing to resolve; CharacterController.Move
+   // against the island mesh colliders was ~all of FixedUpdate cost in big chapters. Wake every 20th step.
+   if(!Boss&&grounded&&pushRemaining<=0&&platformMotion.sqrMagnitude<1e-8f&&desiredMotion.sqrMagnitude<1e-6f&&horizontalMotion.sqrMagnitude<1e-6f&&g.Player&&(transform.position-g.Player.transform.position).sqrMagnitude>900f&&(++sleepSteps%20)!=0){bodyMoved=false;return;}
    Vector3 displacement=horizontalMotion*dt+Vector3.up*(verticalVelocity*dt)+platformMotion;platformMotion=Vector3.zero;
    if(pushRemaining>0){float step=Mathf.Min(pushRemaining,dt);displacement+=pushDir*(pushSpeed*step);pushRemaining-=step;}
    LimitDesertChargeStep(ref displacement);
@@ -45,7 +48,7 @@ namespace LostRealms {
     ReleaseToken();if(warning)Destroy(warning);Health=0;state=State.Dead;comboLeft=0;ClearGlow();
     if(Visual)Visual.Restart("death");if(g.Trial)g.Trial.EnemyDefeated();
     AshPuff.Burst(transform.position+Vector3.up*.5f,new Color(.36f,.3f,.27f),14,1f,false);
-    g.Coins+=Boss?20:3;g.Kills++;g.Sound("enemy_defeat");CombatFeel.OnEnemyKilled(this);Destroy(gameObject,.1f);
+    g.Coins+=Boss?20:3;g.Kills++;g.Sound(Boss?"enemy_defeat":DefeatVoice(Kind));CombatFeel.OnEnemyKilled(this);Destroy(gameObject,.1f);
    }
   }
   void MoveBodyTo(Vector3 destination,float speed,float dt){

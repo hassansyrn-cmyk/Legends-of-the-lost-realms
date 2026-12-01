@@ -4,6 +4,8 @@ using UnityEngine;
 namespace LostRealms {
  // Publish all ferry transforms together before the character controllers step.
  [DefaultExecutionOrder(-5)] public sealed class ExplorationPhysicsStep:MonoBehaviour {
+  public static int Active;void OnEnable(){Active++;}void OnDisable(){Active--;}
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetActive(){Active=0;}
   void FixedUpdate(){var g=RealmGame.I;if(g&&g.Screen==GameScreen.Playing)Physics.SyncTransforms();}
  }
  // Chapter-local exploration state survives falls/checkpoints, but resets on restart.
@@ -60,7 +62,7 @@ namespace LostRealms {
    level=stage;realm=astral?5:4;IsBoss=stage==(astral?25:20);random=new System.Random(stage*793);
    accent=astral?new Color(.64f,.55f,1):new Color(.35f,.78f,1);top=new Color(.5f,.56f,.6f);stone=new Color(.19f,.25f,.33f);
    Exploration=gameObject.AddComponent<RealmExploration>();Exploration.Astral=astral;
-   gameObject.AddComponent<ExplorationPhysicsStep>();
+   if(!GetComponent<ExplorationPhysicsStep>())gameObject.AddComponent<ExplorationPhysicsStep>();
    var sun=new GameObject("Realm sunlight").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(48,-35,0);sun.intensity=1.1f;
    StormChapter storm=null;AstralChapter stars=null;if(astral){stars=gameObject.AddComponent<AstralChapter>();stars.Chapter=stage;}else{storm=gameObject.AddComponent<StormChapter>();storm.Chapter=stage;}
    int variant=(stage-(astral?21:16));var layout=(Vector2[])ExplorationLayout.Clone();

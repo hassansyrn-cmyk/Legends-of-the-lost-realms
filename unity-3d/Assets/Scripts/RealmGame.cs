@@ -18,11 +18,11 @@ namespace LostRealms {
     for(int i=skins.Count-1;i>=0;i--)if(skins[i]<0||skins[i]>=SkinCatalog.Count||skins.IndexOf(skins[i])!=i)skins.RemoveAt(i);
    }
    public void NormalizeCodex(){Codex.Normalize(this);}
-   public int version=2;public int unlocked=1, equippedWeapon=-1, equippedSkin=0, coins, gems, healthRank, powerRank, arsenalRank, aetherRank, moxieRank, tempoRank, windRank, tipsSeen; public int[] stars=new int[Campaign.Chapters]; public float[] best=new float[Campaign.Chapters]; public bool music=true,sound=true,postFx=true,shake=true,haptics=true,softLock=true; public List<int> weapons=new List<int>(); public List<int> skins=new List<int>{0};
+   public int version=2;public int unlocked=1, equippedWeapon=-1, equippedSkin=0, coins, gems, healthRank, powerRank, arsenalRank, aetherRank, moxieRank, tempoRank, windRank, tipsSeen; public int[] stars=new int[Campaign.Chapters]; public float[] best=new float[Campaign.Chapters]; public int graphicsTier=-1;public bool music=true,sound=true,postFx=true,shake=true,haptics=true,softLock=true; public List<int> weapons=new List<int>(); public List<int> skins=new List<int>{0};
    public int[] bestiary=new int[22]; public List<string> achievements=new List<string>(); public int bossKills, lifetimeParries, lifetimeDodges, bestCombo;
   }
  public partial class RealmGame : MonoBehaviour {
-  public static RealmGame I; public static bool Testing=>Array.IndexOf(Environment.GetCommandLineArgs(),"-realmTest")>=0||Array.IndexOf(Environment.GetCommandLineArgs(),"-menuVisualProbe")>=0; public static readonly string[] Titles={"Mosslight Trail","Whispering Falls","Rootbound Ruins","The Elder Grove","Sunscorched Pass","Temple of Keys","Sandstone Colossus","Frostwind Climb","Crystal Hollow","Crown of Winter","Ember Foothills","Brimstone Rampart","Cindervein Gorge","Obsidian Ascent","Emberfall Summit","Cloudbreak Approach","Thunderwatch Ruins","Galeweaver Causeway","Eye of the Tempest","Crown of Stormveil","Starlit Threshold","The Broken Orrery","Moonshard Galleries","Sanctum of Echoes","Heart of the Fracture"};
+  public static RealmGame I; public static bool Testing=>Array.IndexOf(Environment.GetCommandLineArgs(),"-realmTest")>=0||Array.IndexOf(Environment.GetCommandLineArgs(),"-menuVisualProbe")>=0||Array.IndexOf(Environment.GetCommandLineArgs(),"-perfProbe")>=0; public static readonly string[] Titles={"Mosslight Trail","Whispering Falls","Rootbound Ruins","The Elder Grove","Sunscorched Pass","Temple of Keys","Sandstone Colossus","Frostwind Climb","Crystal Hollow","Crown of Winter","Ember Foothills","Brimstone Rampart","Cindervein Gorge","Obsidian Ascent","Emberfall Summit","Cloudbreak Approach","Thunderwatch Ruins","Galeweaver Causeway","Eye of the Tempest","Crown of Stormveil","Starlit Threshold","The Broken Orrery","Moonshard Galleries","Sanctum of Echoes","Heart of the Fracture"};
 public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZEN PEAKS","EMBERFALL","STORMVEIL EXPANSE","ASTRAL RUINS"};
    public static readonly Color[] Accents={new Color(.38f,.95f,.7f),new Color(1,.67f,.28f),new Color(.4f,.83f,1),new Color(1f,.35f,.28f),new Color(.4f,.73f,1f),new Color(.7f,.45f,1f)};
   public GameScreen Screen=GameScreen.Menu; public Progress Save=new Progress(); public Hero Player; public RealmWorld World; public FollowCamera CameraRig;
@@ -41,7 +41,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    // Never allow two game instances (two cameras/listeners/OnGUI = dead menus).
    for(int i=1;i<existing.Length;i++)if(existing[i])Destroy(existing[i].gameObject);
   }
-  void Awake(){ I=this;GameLanguage.Initialize();Pacing=gameObject.AddComponent<CampaignPacing>(); Application.targetFrameRate=60; QualitySettings.vSyncCount=1; Time.fixedDeltaTime=1f/60f; UnityEngine.Screen.orientation=ScreenOrientation.LandscapeLeft;
+  void Awake(){ I=this;useGUILayout=false;/*IMGUI HUD uses no GUILayout: skip the Layout pass*/GameLanguage.Initialize();Pacing=gameObject.AddComponent<CampaignPacing>(); Application.targetFrameRate=60; QualitySettings.vSyncCount=1; Time.fixedDeltaTime=1f/60f; UnityEngine.Screen.orientation=ScreenOrientation.LandscapeLeft;
 try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString("LostRealms3D.v2"))??new Progress();
      else if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v1")){Save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString("LostRealms3D.v1"))??new Progress();Save.version=2;Persist();}}catch{Save=new Progress();}
     Campaign.Normalize(Save);Save.equippedWeapon=Mathf.Clamp(Save.equippedWeapon,-1,WeaponCatalog.MaxId);
@@ -59,6 +59,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    // Exactly one audio listener: silence any stray scene camera/listener so the
    // console spam and doubled audio cannot happen.
    foreach(var listener in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))if(listener&&listener.gameObject!=cam.gameObject)listener.enabled=false;
+   RealmGraphics.Apply(Save.graphicsTier);StartCoroutine(RealmWarmup.Run());
    // Startup must never leave the menu dead: if the first level fails to build,
    // log it and still show a working main menu.
    try{LoadLevel(1);}catch(System.Exception e){Debug.LogError("STARTUP_LOAD_FAILED "+e);}
@@ -82,12 +83,16 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     ChapterLoadError="Chapter "+id+" could not be opened ("+chapterLoadStage+"). Please retry.";
    }
   }
+  // Runtime materials/meshes made by a chapter (renderer.material copies, procedural
+  // meshes) are not freed when its root is destroyed; without this they piled up
+  // across chapters (277 -> 1731 live materials over a 12-chapter census).
+  System.Collections.IEnumerator ReleaseOldChapter(){yield return null;yield return Resources.UnloadUnusedAssets();}
   void LoadLevelCore(int id){
    EnsureDeveloperUnlocks();
    if(Pacing)Pacing.Close("restarted");
    showBuild=false;showArsenal=false;arsenalPage=0;showCodex=false;showAchievements=false;showVault=false;
    if(Audio)Audio.ClearRunSounds();
-   showEnding=false;Time.timeScale=1; touch.Reset(); if(worldRoot){worldRoot.gameObject.SetActive(false);Destroy(worldRoot.gameObject);} Enemies.Clear(); Level=Mathf.Clamp(id,1,Campaign.Chapters); Realm=Campaign.RealmFor(Level); Coins=Gems=DamageTaken=EarnedStars=0; Kills=CoinsTotal=GemsTotal=KillsTotal=0; Elapsed=0; CheckpointActive=false;Combo=0;comboUntil=0;
+   showEnding=false;Time.timeScale=1; touch.Reset(); if(worldRoot){worldRoot.gameObject.SetActive(false);Destroy(worldRoot.gameObject);if(isActiveAndEnabled)StartCoroutine(ReleaseOldChapter());} Enemies.Clear(); Level=Mathf.Clamp(id,1,Campaign.Chapters); Realm=Campaign.RealmFor(Level); Coins=Gems=DamageTaken=EarnedStars=0; Kills=CoinsTotal=GemsTotal=KillsTotal=0; Elapsed=0; CheckpointActive=false;Combo=0;comboUntil=0;
    chapterLoadStage="world";
    worldRoot=new GameObject("Realm "+Level+" - "+Titles[Level-1]).transform; World=worldRoot.gameObject.AddComponent<RealmWorld>();World.Build(Level,Realm);
    chapterLoadStage="trials";
@@ -170,6 +175,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
      else touch.Reset();
     }else touch.Reset();
    }else touch.Reset();
+   if(Input.touchCount>0||Input.GetMouseButton(0)||Input.anyKey)GlassHud.NoteUse();GlassHud.Tick(this);
    MoveInput+=touch.Move;JumpPressed|=touch.Jump;DashPressed|=touch.Dodge;CastPressed|=touch.Power;
    AttackPressed|=touch.BladePressed;AttackReleased|=touch.BladeReleased;AttackHeld|=touch.BladeHeld;ParryPressed|=touch.Parry;SpellPressed|=touch.Spell;SpellReleased|=touch.SpellReleased;SpellHeld|=touch.SpellHeld;yawInput+=touch.Yaw;
    MoveInput=Vector2.ClampMagnitude(MoveInput,1); CameraRig.Yaw+=yawInput;
@@ -199,6 +205,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
   // A very short screen-wide time dip for perfect defense and counters. Physics
   // runs on the constant fixed step, so this slows the pacing, never the step.
   public void HitStop(float seconds,float scale=.12f){seconds=Mathf.Min(seconds,.05f);if(seconds<=0f)return;Time.timeScale=Mathf.Min(Time.timeScale,scale);float until=Time.unscaledTime+seconds;if(until>hitStopUntil)hitStopUntil=until;}
+  // Last-kill slow motion (CombatVfx): same restore path as HitStop, longer cap.
+  public void SlowMo(float seconds,float scale){if(Screen!=GameScreen.Playing)return;seconds=Mathf.Clamp(seconds,0f,.4f);Time.timeScale=Mathf.Min(Time.timeScale,scale);float until=Time.unscaledTime+seconds;if(until>hitStopUntil)hitStopUntil=until;}
   public void HitStopFeel(float seconds,float scale=.12f){seconds=Mathf.Clamp(seconds,0f,.14f);if(seconds<=0f)return;Time.timeScale=Mathf.Min(Time.timeScale,scale);float until=Time.unscaledTime+seconds;if(until>hitStopUntil)hitStopUntil=until;}
   public void TriggerTip(int bitMask,string message,float duration=4.5f){if(Save==null||(Save.tipsSeen&bitMask)!=0)return;Save.tipsSeen|=bitMask;Persist();Tell(message,duration);}
    public void Collect(bool gem){if(gem)Gems++;else Coins++;Sound(gem?"gem":"coin");}
@@ -407,19 +415,34 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    t.SetPixels(c);t.Apply();t.wrapMode=TextureWrapMode.Clamp;return t;
   }
   void Box(Rect r,Color color){GUI.color=color;GUI.DrawTexture(r,pixel);GUI.color=Color.white;}
+  // Perf (Dec 2026): this ran for every label on every OnGUI event, allocating a
+  // GUIStyle + GUIContent and re-measuring text in a shrinking loop (the bulk of the
+  // 35-125 KB/frame garbage in the frame-cost census). Results are now memoized per
+  // (style, text, rect, wrap) and fitted styles are shared per (style, size, wrap).
+  static readonly bool menuVisualProbe=Array.IndexOf(Environment.GetCommandLineArgs(),"-menuVisualProbe")>=0;
+  readonly Dictionary<(GUIStyle,string,int,int,bool),GUIStyle> fittedText=new Dictionary<(GUIStyle,string,int,int,bool),GUIStyle>();
+  readonly Dictionary<(GUIStyle,int,bool),GUIStyle> fittedStyles=new Dictionary<(GUIStyle,int,bool),GUIStyle>();
+  readonly GUIContent fitContent=new GUIContent();
+  GUIStyle FittedStyle(GUIStyle source,int size,bool wrap){
+   var key=(source,size,wrap);if(fittedStyles.TryGetValue(key,out var s))return s;
+   s=new GUIStyle(source){wordWrap=wrap,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0),fontSize=size};fittedStyles[key]=s;return s;
+  }
   GUIStyle FitText(GUIStyle source,Rect r,string value,bool wrap=false){
    if(GameLanguage.IsArabic)return source;
-   var fitted=new GUIStyle(source){wordWrap=wrap,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
-   fitted.fontSize=Mathf.Min(source.fontSize,Mathf.Max(12,Mathf.FloorToInt(r.height*.82f)));
-   var content=new GUIContent(value);
-   while(fitted.fontSize>11&&(wrap?fitted.CalcHeight(content,r.width)>r.height:fitted.CalcSize(content).x>r.width))fitted.fontSize--;
-   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-menuVisualProbe")>=0&&Event.current.type==EventType.Repaint&&(wrap?fitted.CalcHeight(content,r.width)>r.height+1:fitted.CalcSize(content).x>r.width+1))Debug.LogWarning("MENU_TEXT_OVERFLOW "+value);
+   var key=(source,value??"",Mathf.RoundToInt(r.width*4),Mathf.RoundToInt(r.height*4),wrap);
+   if(!menuVisualProbe&&fittedText.TryGetValue(key,out var known))return known;
+   int size=Mathf.Min(source.fontSize,Mathf.Max(12,Mathf.FloorToInt(r.height*.82f)));
+   fitContent.text=value;var fitted=FittedStyle(source,size,wrap);var content=fitContent;
+   while(size>11&&(wrap?fitted.CalcHeight(content,r.width)>r.height:fitted.CalcSize(content).x>r.width)){size--;fitted=FittedStyle(source,size,wrap);}
+   if(fittedText.Count>4096)fittedText.Clear();fittedText[key]=fitted;
+   if(menuVisualProbe&&Event.current.type==EventType.Repaint&&(wrap?fitted.CalcHeight(content,r.width)>r.height+1:fitted.CalcSize(content).x>r.width+1))Debug.LogWarning("MENU_TEXT_OVERFLOW "+value);
    return fitted;
   }
   void Text(float x,float y,float w,float h,string value,GUIStyle st=null){
    var rect=new Rect(x,y,w,h);var source=st??label;
    GameLanguage.Label(rect,value,FitText(source,rect,value,source.wordWrap&&(value.Contains("\n")||h>=source.fontSize*1.6f)));
   }
+  readonly Dictionary<(GUIStyle,int),GUIStyle> menuButtonStyles=new Dictionary<(GUIStyle,int),GUIStyle>();GUIStyle hudButtonStyle;readonly GUIStyle[] actionStyles=new GUIStyle[2],hintStyles=new GUIStyle[2];
   bool MenuButton(Rect r,string text,Texture2D icon=null,bool primary=false,bool smallBtn=false,GUIStyle st=null){
    bool hover=r.Contains(Event.current.mousePosition);
    var tex=hover?(primary?btnPrimaryHigh:smallBtn?btnSecHigh:btnStdHigh):(primary?btnPrimaryNorm:smallBtn?btnSecNorm:btnStdNorm);
@@ -436,19 +459,24 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    }
    float textLeft=inset+(icon?iconSize+9f:0f);
    Rect textRect=new Rect(r.x+(GameLanguage.IsArabic?inset:textLeft),r.y+r.height*.22f,r.width-textLeft-inset,r.height*.56f);
-   var style=new GUIStyle(st??(primary?big:smallBtn?smallC:btnText)){alignment=TextAnchor.MiddleCenter,wordWrap=false,font=st!=null&&st.font==GameLanguage.ArabicFont?st.font:fantasyButton?fantasyButton:btnText.font,fontStyle=FontStyle.Normal};
-   style.fontSize=primary?23:smallBtn?16:19;
-   if(st==tinyC)style.fontSize=14;
-   style.normal.textColor=new Color(1f,.94f,.79f);
+   var styleKey=(st,primary?2:smallBtn?1:0);
+   if(!menuButtonStyles.TryGetValue(styleKey,out var style)){
+    style=new GUIStyle(st??(primary?big:smallBtn?smallC:btnText)){alignment=TextAnchor.MiddleCenter,wordWrap=false,font=st!=null&&st.font==GameLanguage.ArabicFont?st.font:fantasyButton?fantasyButton:btnText.font,fontStyle=FontStyle.Normal};
+    style.fontSize=primary?23:smallBtn?16:19;
+    if(st==tinyC)style.fontSize=14;
+    style.normal.textColor=new Color(1f,.94f,.79f);
+    menuButtonStyles[styleKey]=style;
+   }
    GameLanguage.Label(textRect,text,FitText(style,textRect,text));
    GUI.color=previous;
    return GUI.Button(r,GUIContent.none,GUIStyle.none);
   }
+  static readonly float[] frameDx=new float[4],frameDy=new float[4],frameUx={0,.12f,1-.12f,1},frameUy={1,1-.24f,.24f,0};
   void ImageFrame(Rect r,Texture2D texture,float edge=14f){
    if(!texture)return;
    float sx=.12f,sy=.24f;
-   float[] dx={r.x,r.x+edge,r.xMax-edge,r.xMax};float[] dy={r.y,r.y+edge,r.yMax-edge,r.yMax};
-   float[] ux={0,sx,1-sx,1};float[] uy={1,1-sy,sy,0};
+   float[] dx=frameDx,dy=frameDy,ux=frameUx,uy=frameUy;
+   dx[0]=r.x;dx[1]=r.x+edge;dx[2]=r.xMax-edge;dx[3]=r.xMax;dy[0]=r.y;dy[1]=r.y+edge;dy[2]=r.yMax-edge;dy[3]=r.yMax;
    for(int y=0;y<3;y++)for(int x=0;x<3;x++)GUI.DrawTextureWithTexCoords(new Rect(dx[x],dy[y],dx[x+1]-dx[x],dy[y+1]-dy[y]),texture,new Rect(ux[x],uy[y+1],ux[x+1]-ux[x],uy[y]-uy[y+1]));
   }
   void MenuCard(Rect r,bool selected=false){
@@ -459,21 +487,25 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
   }
   void Panel(float x,float y,float w,float h){
    Rect r=new Rect(x,y,w,h);
+   if(Screen==GameScreen.Playing&&GlassHud.Ready){GlassHud.Panel(r,Mathf.Min(14f,h*.5f));return;}
    if(Screen==GameScreen.Playing&&hudPanel){GUI.color=Color.white;ImageFrame(r,hudPanel,8f);return;}
    if(Screen!=GameScreen.Playing&&w>400&&h>150&&panelLarge){GUI.color=Color.white;ImageFrame(r,w<700?panelMedium:panelLarge,20f);return;}
    BoxOutline(r,new Color(.028f,.06f,.09f,.86f),Screen==GameScreen.Playing?Accent:MenuGold,1.5f);
   }
   // Values stay live; the generated panel provides the frame, never baked text.
   void HudMeter(Rect r,float fraction,Color fill,float lag=0f){
+   if(Screen==GameScreen.Playing&&GlassHud.Ready){GlassHud.Meter(r,fraction,fill,lag);return;}
    ImageFrame(r,hudPanel,4f);
    Rect inner=new Rect(r.x+4,r.y+4,r.width-8,r.height-8);
    if(lag>fraction)Box(new Rect(inner.x,inner.y,inner.width*Mathf.Clamp01(lag),inner.height),new Color(1f,.64f,.3f,.8f));
    Box(new Rect(inner.x,inner.y,inner.width*Mathf.Clamp01(fraction),inner.height),fill);
   }
   bool HudButton(Rect r,string caption){
+   if(GlassHud.Ready)GlassHud.Panel(r,Mathf.Min(14f,r.height*.5f),r.Contains(Event.current.mousePosition));
+   else{
    GUI.color=r.Contains(Event.current.mousePosition)?new Color(1f,1f,1f,.85f):Color.white;
-   ImageFrame(r,hudPanel,8f);GUI.color=Color.white;
-   var style=new GUIStyle(center){font=fantasyButton,fontSize=16,wordWrap=false};
+   ImageFrame(r,hudPanel,8f);GUI.color=Color.white;}
+   var style=hudButtonStyle??=new GUIStyle(center){font=fantasyButton,fontSize=16,wordWrap=false};
    Rect content=new Rect(r.x+12,r.y+10,r.width-24,r.height-20);
    GameLanguage.Label(content,caption,FitText(style,content,caption));
    return GUI.Button(r,GUIContent.none,GUIStyle.none);
@@ -504,9 +536,11 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     // Health & Realm Banner
     Panel(24,20,380,146);
     if(avatarAster){
+     if(GlassHud.Ready){GUI.DrawTexture(new Rect(33,29,72,72),avatarAster,ScaleMode.ScaleAndCrop,true,0f,Color.white,Vector4.zero,new Vector4(9,9,9,9));GlassHud.Frame(new Rect(32,28,74,74));}
+     else{
      Box(new Rect(32,28,74,74),new Color(.02f,.06f,.09f,.92f));
      GUI.DrawTexture(new Rect(33,29,72,72),avatarAster,ScaleMode.ScaleToFit);
-     BoxOutline(new Rect(32,28,74,74),Color.clear,MenuGold,1f);
+     BoxOutline(new Rect(32,28,74,74),Color.clear,MenuGold,1f);}
     }
     float textX=avatarAster?114:42;
     Text(textX,30,276,20,$"REALM {Realm+1}  /  {Realms[Realm]}",small);
@@ -543,7 +577,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
 
     // Live timer and clickable pause use the same minimal panel artwork.
     Panel(882,20,135,48);Text(894,30,111,28,$"TIME {Clock(Elapsed)}",smallC);
-    if(HudButton(new Rect(1035,20,120,48),"PAUSE"))Pause();
+    if(GlassHud.Ready?GlassHud.IconButton(new Rect(1035,20,120,48),"g_pause"):HudButton(new Rect(1035,20,120,48),"PAUSE"))Pause();
     ExplorationHud();
 
      foreach(var foe in Enemies){if(!foe||!foe.gameObject.activeInHierarchy||foe.Boss||foe.Health<=0||Vector3.Distance(Player.transform.position,foe.transform.position)>12)continue;Vector3 v=Camera.main.WorldToViewportPoint(foe.transform.position+Vector3.up*(foe.Kind==6?2.9f:2.1f));float x=v.x*1280,y=(1-v.y)*720;if(v.z<=0||y<175||y>540||x<45||x>1235)continue;Box(new Rect(x-34,y,68,7),new Color(.03f,.07f,.08f,.85f));Box(new Rect(x-40,y,5,7),ElementColors[foe.WeakElement]);Box(new Rect(x-33,y+1,66*Mathf.Clamp01(foe.Health/foe.MaxHealth),5),ElementColors[foe.WeakElement]);}
@@ -623,6 +657,17 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
 
     bool showTouchUI=Application.isMobilePlatform||Application.isEditor;
     if(showTouchUI){
+     if(GlassHud.Ready){
+      // Glass HUD (ported from the open-world game): see-through discs, white SDF icons, no captions.
+      GlassHud.Stick(new Vector2(150,612),86,touch.Move,50);
+      bool ed=Application.isEditor;int el=Mathf.Clamp(Player.Power,0,2);Color elem=ElementColors[el];
+      GlassHud.Button(TouchRouter.ActionRect(2),"g_sword",touch.BladeHeld||(ed&&Input.GetKey(KeyCode.J)),null,.5f,true);
+      GlassHud.Button(TouchRouter.ActionRect(3),"g_jump",touch.Jump||(ed&&Input.GetKey(KeyCode.Space)));
+      GlassHud.Button(TouchRouter.ActionRect(0),"g_dash",touch.Dodge||(ed&&Input.GetKey(KeyCode.LeftShift)),null,.52f);
+      GlassHud.Button(TouchRouter.ActionRect(1),el==0?"g_flame":el==1?"g_frost":"g_gale",touch.Power||(ed&&Input.GetKey(KeyCode.K)),Player.Energy>=28-Save.powerRank*2?elem:GlassHud.IconDim,.5f);
+      GlassHud.Button(TouchRouter.ActionRect(4),"g_shield",touch.Parry||(ed&&Input.GetKey(KeyCode.L)),null,.48f);
+      GlassHud.Button(TouchRouter.ActionRect(5),"g_spark",touch.SpellHeld||(ed&&Input.GetKey(KeyCode.F)),Player.Energy>=15?elem:GlassHud.IconDim,.54f);
+     }else{
      // Virtual joystick: fixed base ring plus a knob tracking live input.
      float jx=150,jy=612,jr=86;
      if(joyBase){
@@ -649,6 +694,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
      RoundButton(TouchRouter.ActionRect(1),btnPower,"POWER","",false,touch.Power||(Application.isEditor&&Input.GetKey(KeyCode.K)));
      RoundButton(TouchRouter.ActionRect(4),btnParry,"PARRY","",false,touch.Parry||(Application.isEditor&&Input.GetKey(KeyCode.L)));
      RoundButton(TouchRouter.ActionRect(5),btnSpell,"SPELL","HOLD",false,touch.SpellHeld||(Application.isEditor&&Input.GetKey(KeyCode.F)));
+     }
     }
     if(!Application.isMobilePlatform)Text(300,685,680,24,"WASD Move   •   SPACE Jump   •   SHIFT Dash   •   J Attack   •   K Power   •   L Parry   •   F Spell",tinyC);
     return;
@@ -830,7 +876,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     if(MenuButton(new Rect(510,436,260,42),"SOUND: "+(Save.sound?"ENABLED":"MUTED"),smallBtn:true,st:smallC)){Save.sound=!Save.sound;Persist();}
     if(MenuButton(new Rect(780,436,260,42),"HAPTICS: "+(Save.haptics?"ON":"OFF"),smallBtn:true,st:smallC)){Save.haptics=!Save.haptics;Persist();}
 
-    if(MenuButton(new Rect(240,486,260,42),"VISUAL FX: "+(Save.postFx?"ENHANCED":"OFF"),smallBtn:true,st:smallC)){Save.postFx=!Save.postFx;Persist();}
+    if(MenuButton(new Rect(240,486,260,42),"GRAPHICS: "+RealmGraphics.Label,smallBtn:true,st:smallC)){Save.graphicsTier=((int)RealmGraphics.Current+1)%4;Save.postFx=Save.graphicsTier!=0;RealmGraphics.Apply(Save.graphicsTier);Persist();}
     if(MenuButton(new Rect(510,486,260,42),"SCREEN SHAKE: "+(Save.shake?"ENABLED":"OFF"),smallBtn:true,st:smallC)){Save.shake=!Save.shake;Persist();}
     if(MenuButton(new Rect(780,486,260,42),"TARGET LOCK: "+(Save.softLock?"ON":"OFF"),smallBtn:true,st:smallC)){Save.softLock=!Save.softLock;Persist();}
 
@@ -1036,14 +1082,14 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
      }
      GUI.DrawTexture(drawRect,tex);
      GUI.color=Color.white;
-     var actionStyle=new GUIStyle(center){font=fantasyButton,fontSize=primary?23:14,wordWrap=false,alignment=TextAnchor.MiddleCenter};
-     actionStyle.normal.textColor=new Color(1f,.94f,.79f);
+     var actionStyle=actionStyles[primary?1:0];
+     if(actionStyle==null){actionStyle=actionStyles[primary?1:0]=new GUIStyle(center){font=fantasyButton,fontSize=primary?23:14,wordWrap=false,alignment=TextAnchor.MiddleCenter};actionStyle.normal.textColor=new Color(1f,.94f,.79f);}
      Rect nameRect=new Rect(drawRect.x+drawRect.width*.1f,drawRect.y+drawRect.height*.55f,drawRect.width*.8f,drawRect.height*.17f);
      GameLanguage.Label(nameRect,name,FitText(actionStyle,nameRect,name));
      if(sub.Length>0){
       // Keep the whole hint above the bottom jewel and within the circle's
       // narrower lower chord, including when the pressed artwork shrinks.
-      var hintStyle=new GUIStyle(tinyC){fontSize=primary?10:9,wordWrap=true,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
+      var hintStyle=hintStyles[primary?1:0]??=new GUIStyle(tinyC){fontSize=primary?10:9,wordWrap=true,alignment=TextAnchor.MiddleCenter,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
       Rect hintRect=new Rect(drawRect.x+drawRect.width*.27f,drawRect.y+drawRect.height*.71f,drawRect.width*.46f,drawRect.height*.18f);
       string hint=GameLanguage.IsArabic?(primary?"اضغط مطولا\nللهجوم المشحون":"مطولا"):sub;
       GameLanguage.Label(hintRect,hint,hintStyle);

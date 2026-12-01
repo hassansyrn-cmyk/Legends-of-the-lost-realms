@@ -76,10 +76,21 @@ namespace LostRealms {
   }
   public static bool Soft(Transform t){string n=t.name.ToLowerInvariant();return n.Contains("grass")||n.Contains("flower")||n.Contains("bush")||n.Contains("pebbles")||n.Contains("skull");}
   public static bool Tree(Transform t){string n=t.name.ToLowerInvariant();return n.Contains("tree")||n.Contains("pine")||n.Contains("palm");}
+  // Perf (Dec 2026): every enemy calls this every frame. It used to walk every child of the
+  // world reading Transform.name (a fresh string per read) - the main source of the
+  // 20-115 KB/frame of garbage. Island roots are now cached per world and refreshed only
+  // when the world's direct child count changes.
+  static Transform islandWorld;static int islandChildCount=-1;static readonly List<Transform> islandRoots=new List<Transform>();static readonly HashSet<Transform> islandSet=new HashSet<Transform>();
+  static void RefreshIslands(Transform world){
+   if(world==islandWorld&&world.childCount==islandChildCount)return;
+   islandWorld=world;islandChildCount=world.childCount;islandRoots.Clear();islandSet.Clear();
+   for(int i=0;i<world.childCount;i++){var c=world.GetChild(i);if(c.name=="Island"){islandRoots.Add(c);islandSet.Add(c);}}
+  }
   public static Transform IslandOf(Transform root,Transform world){
-   for(var p=root.parent;p&&p!=world;p=p.parent)if(p.name=="Island")return p;
-   Transform result=null;float best=float.MaxValue;
-   foreach(Transform p in world){if(p.name!="Island")continue;float d=(p.position-root.position).sqrMagnitude;if(d<best){best=d;result=p;}}
+   if(!world)return null;RefreshIslands(world);
+   for(var p=root.parent;p&&p!=world;p=p.parent)if(p.parent==world?islandSet.Contains(p):p.name=="Island")return p;
+   Transform result=null;float best=float.MaxValue;Vector3 at=root.position;
+   for(int i=0;i<islandRoots.Count;i++){var p=islandRoots[i];if(!p)continue;float d=(p.position-at).sqrMagnitude;if(d<best){best=d;result=p;}}
    return result;
   }
   // Trees are supported by their trunks, not by their elevated canopy.

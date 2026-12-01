@@ -10,7 +10,7 @@ namespace LostRealms {
   void OnEnable(){
    if(!mat){var shader=Resources.Load<Shader>("Shaders/RealmPost");if(shader)mat=new Material(shader);}
    var cam=GetComponent<Camera>();
-   if(cam)cam.depthTextureMode|=DepthTextureMode.Depth;
+   RealmGraphics.ApplyCamera();
   }
   public void Configure(Color t,float bloomAmount=.55f){tint=t;bloom=bloomAmount;if(mat){mat.SetColor("_Tint",tint);mat.SetFloat("_Bloom",bloom);}}
   // Height-fog parameters: tint follows the realm fog colour so the wash
@@ -19,7 +19,7 @@ namespace LostRealms {
   public void Kick(float amount){kick=Mathf.Max(kick,Mathf.Clamp(amount,0,.3f));}
   void OnRenderImage(RenderTexture src,RenderTexture dst){
    var g=RealmGame.I;
-   if(!mat||g==null||!g.Save.postFx){Graphics.Blit(src,dst);return;}
+   if(!mat||g==null||!RealmGraphics.PostEnabled){Graphics.Blit(src,dst);return;}
    kick=Mathf.MoveTowards(kick,0,Time.unscaledDeltaTime*.8f);
    mat.SetColor("_Tint",tint);mat.SetFloat("_Bloom",bloom+kick);
    mat.SetFloat("_Sat",g.Realm==3?.94f:1.02f);
@@ -33,7 +33,7 @@ namespace LostRealms {
    }
    mat.SetFloat("_Damage",damage);
    // Height fog uniforms + far-plane corner rays for the depth→world rebuild.
-   mat.SetFloat("_HeightFog",fogDensity);mat.SetFloat("_HeightFogY",fogSeaY);
+   mat.SetFloat("_HeightFog",RealmGraphics.DepthFog?fogDensity:0f);mat.SetFloat("_HeightFogY",fogSeaY);
    mat.SetColor("_FogTint",fogTint);
    var cam=GetComponent<Camera>();
    if(cam){

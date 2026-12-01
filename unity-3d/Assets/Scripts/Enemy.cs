@@ -96,7 +96,7 @@ namespace LostRealms {
    switch(state){
     case State.Patrol:
      Visual.Play("walk");if(timer<=0){float x=Mathf.Sin(RealmGame.I.Elapsed*.7f)*area.x*.24f,z=Mathf.Cos(RealmGame.I.Elapsed*.5f)*area.y*.22f;target=center+new Vector3(x,.03f,z);timer=2;}
-      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning",Boss?RealmAudio.BossPitch(Kind):1f);
+      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning"+VoiceFamily(Kind),Boss?RealmAudio.BossPitch(Kind):1f);
        // Aggro sharing: nearby patrolling kin join the fight.
        foreach(var other in game.Enemies){if(!other||other==this||other.Boss||other.Health<=0)continue;if(other.state==State.Patrol&&Vector3.Distance(other.transform.position,transform.position)<8f){other.state=State.Notice;other.timer=.55f;}}}break;
     case State.Notice:
@@ -207,6 +207,7 @@ namespace LostRealms {
     RealmGame.I?.ComboHit();
     bool weak=power>=0&&power<3&&Weakness[Mathf.Clamp(Kind,0,Codex.Kinds-1)]==power;
     if(weak)elemental=true;
+    lastHitElement=elemental&&power>=0&&power<3?power:-1;
     // guardBreak: heavy weapons (greataxes/hammers) smash through the kind-5
     // front block instead of being shrugged off.
     if((Kind==5||DungeonShield)&&!elemental&&!guardBreak&&state!=State.Recover&&Vector3.Dot(transform.forward,(RealmGame.I.Player.transform.position-transform.position).normalized)>.5f){
@@ -229,7 +230,7 @@ namespace LostRealms {
     float real=damage*(Boss&&state==State.Recover?1.35f:1)*(weak?1.5f:1);
     if(freezeUntil>RealmGame.I.Elapsed&&(power==1||damage>=2.4f)){
      freezeUntil=0;real*=1.5f;
-     Vfx.Play("ga_vfx_Nova_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.2f);
+     Vfx.Play("ga_vfx_Impact_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.2f);KenneyPuff.Burst(transform.position+Vector3.up*(Boss?1.8f:.9f),new Color(.7f,.92f,1f),14,1f); // ga_vfx_Nova_01 is not in the project
      DamageTip.Show(transform.position+Vector3.up*(Boss?2.5f:1.5f),"ICE SHATTER!",new Color(.35f,.92f,1f));
      RealmGame.I.Sound("impact");
     }
@@ -246,7 +247,7 @@ namespace LostRealms {
     poseState="gethit";poseUntil=RealmGame.I.Elapsed+.45f;
     state=State.Recover;timer=.6f;ClearGlow();if(warning){Destroy(warning);warning=null;}
    }
-   RealmGame.I.Sound("impact");
+   RealmGame.I.Sound("impact");if(Kind==15&&Health>0)RealmGame.I.Sound("enemy_hurt_skeleton");
    RealmGame.I.CameraRig.Shake=Boss?.22f:.12f;
 
    Color hitCol=power==0?new Color(1f,.45f,.1f):power==1?new Color(.2f,.85f,1f):new Color(.2f,1f,.55f);
@@ -265,8 +266,9 @@ namespace LostRealms {
    if(Health<=0){
     CancelNamedSignature();state=State.Dead;comboLeft=0;ReleaseToken();if(IsLavaBoss)Visual.transform.localPosition=Vector3.zero;if(RealmGame.I.Trial)RealmGame.I.Trial.EnemyDefeated();ClearGlow();if(warning)Destroy(warning);Visual.Restart("death");
      var collider=GetComponent<Collider>();if(collider)collider.enabled=false;
-     RealmGame.I.Coins+=Boss?20:3;RealmGame.I.Kills++;RealmGame.I.Sound("enemy_defeat");
+     RealmGame.I.Coins+=Boss?20:3;RealmGame.I.Kills++;RealmGame.I.Sound(Boss?"enemy_defeat":DefeatVoice(Kind));
      CombatFeel.OnEnemyKilled(this);
+     CombatVfx.OnKill(this);
     if(RealmGame.I.Elapsed<burnUntil){
      Vfx.Play("ga_vfx_Explosion_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.15f);
      DamageTip.Show(transform.position+Vector3.up*1.6f,"CONFLAGRATION!",new Color(1f,.55f,.15f));
@@ -290,11 +292,15 @@ namespace LostRealms {
     if(Boss)Vfx.Play("ga_vfx_Explosion_01",transform.position+Vector3.up*1.4f,Quaternion.identity,1.7f);if(Boss)Vfx.Play("ga_vfx_MeteorRain_01",transform.position+Vector3.up*2f,Quaternion.identity,1.2f);
     if(Boss)RealmGame.I.Tell("Guardian restored. The realm gate is open.",5);
     float deathWait=IsLavaBoss?Mathf.Max(1.35f,Visual.ClipLength("death")):Boss?1.35f:1.05f;
-    gameObject.AddComponent<EnemyDeathFall>().Setup(deathWait);
+    var fall=gameObject.AddComponent<EnemyDeathFall>();fall.Setup(deathWait);fall.Element=RealmGame.I.Elapsed<burnUntil?0:lastHitElement;fall.Undead=Kind==15;
     if(!IsLavaBoss)Destroy(gameObject,2.5f);
    }
   }
   void OnDisable(){CancelNamedSignature();ReleaseToken();if(Health>0&&(state==State.Windup||state==State.Attack)){if(warning)Destroy(warning);warning=null;state=State.Recover;timer=.8f;}}
+  // Per-family voices from the open-world SFX batches (RealmAudio groups); bosses keep their roars.
+  int lastHitElement=-1;
+  static string VoiceFamily(int kind)=>kind==0||kind==2||kind==5||kind==16||kind==22?"_goblin":kind==15?"_skeleton":kind==4||kind==6||kind==14||kind==17||kind==23||kind==24||kind==25||kind==26?"_monster":"";
+  static string DefeatVoice(int kind)=>kind==15?"enemy_defeat_skeleton":kind==0||kind==2||kind==5||kind==16||kind==22?"enemy_defeat_goblin":"enemy_defeat";
   void OnDestroy(){CancelNamedSignature();ReleaseToken();if(RealmGame.I)RealmGame.I.Enemies.Remove(this);}
  }
   public class EnemyBolt:MonoBehaviour {
@@ -338,7 +344,7 @@ namespace LostRealms {
     if(flareTex){
      var fl=new GameObject("Bolt flare");fl.transform.SetParent(go.transform,false);
      fl.AddComponent<MeshFilter>().sharedMesh=Quad();
-     var mr=fl.AddComponent<MeshRenderer>();var fm=new Material(Shader.Find("Sprites/Default"));fm.mainTexture=flareTex;fm.color=color;mr.sharedMaterial=fm;
+     var mr=fl.AddComponent<MeshRenderer>();mr.sharedMaterial=Vfx.TintedSprite(flareTex,color);
      mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;mr.receiveShadows=false;
      fl.transform.localScale=Vector3.one*.95f*s;bolt.flare=fl.transform;
     }
@@ -350,7 +356,7 @@ namespace LostRealms {
      main.loop=false;main.duration=10;main.startLifetime=.45f;main.startSpeed=0f;main.startSize=.4f*s;main.maxParticles=24;main.startColor=color;main.simulationSpace=ParticleSystemSimulationSpace.World;
      var em=ps.emission;em.rateOverTime=28;
      var sh=ps.shape;sh.enabled=false;
-     var pr=tr.GetComponent<ParticleSystemRenderer>();var tm=new Material(Shader.Find("Sprites/Default"));tm.mainTexture=smoke;tm.color=color;pr.material=tm;
+     var pr=tr.GetComponent<ParticleSystemRenderer>();pr.sharedMaterial=Vfx.TintedSprite(smoke,color);
      ps.Play();
     }
    }
@@ -399,7 +405,7 @@ namespace LostRealms {
     tip.mesh.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
     tip.mesh.color=color;
     var renderer=go.GetComponent<MeshRenderer>();
-    if(renderer){var m=new Material(Shader.Find("Sprites/Default"));m.color=color;renderer.sharedMaterial=m;}
+    if(renderer)renderer.sharedMaterial=Vfx.TintedSprite(null,color); // shared: was a leaked material per hit
    }
    void Update(){
     var g=RealmGame.I;if(g&&g.Screen!=GameScreen.Playing)return;
@@ -411,7 +417,9 @@ namespace LostRealms {
    }
   }
  public class AshPuff:MonoBehaviour {
-  Vector3 velocity;float age,duration;Material mat;
+  // Perf: one shared material + a per-puff MaterialPropertyBlock for the fade (was a new
+  // Material and Shader.Find per cube, ~14 per death).
+  Vector3 velocity;float age,duration;Color tint;Renderer body;static Material shared;static MaterialPropertyBlock block;static readonly int ColorId=Shader.PropertyToID("_Color");
   public static void Burst(Vector3 pos,Color color,int count,float spread,bool boss){
    for(int i=0;i<count;i++){
     var go=GameObject.CreatePrimitive(PrimitiveType.Cube);var c=go.GetComponent<Collider>();if(c)Destroy(c);
@@ -419,21 +427,23 @@ namespace LostRealms {
     var ash=go.AddComponent<AshPuff>();
     ash.velocity=(Vector3.up*Random.Range(.4f,1.5f)+Random.insideUnitSphere*spread).normalized*Random.Range(1.1f,3.2f);
     ash.duration=Random.Range(.6f,1.1f);
-    ash.mat=new Material(Shader.Find("Sprites/Default"));ash.mat.color=color;
-    var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=ash.mat;
+    if(!shared)shared=new Material(Shader.Find("Sprites/Default")){name="Ash puff (shared)"};block??=new MaterialPropertyBlock();
+    var renderer=go.GetComponent<Renderer>();renderer.sharedMaterial=shared;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
+    ash.body=renderer;ash.tint=color;block.SetColor(ColorId,color);renderer.SetPropertyBlock(block);
    }
   }
   void Update(){
    age+=Time.deltaTime;velocity+=Vector3.down*6.5f*Time.deltaTime;
    transform.position+=velocity*Time.deltaTime;transform.Rotate(140f*Time.deltaTime,90f*Time.deltaTime,0);
-   if(mat){var c=mat.color;c.a=Mathf.Clamp01(1f-age/duration);mat.color=c;}
-   if(age>=duration){if(mat)Destroy(mat);Destroy(gameObject);}
+   if(body){var c=tint;c.a*=Mathf.Clamp01(1f-age/duration);block.SetColor(ColorId,c);body.SetPropertyBlock(block);}
+   if(age>=duration)Destroy(gameObject);
   }
  }
  // Death: the dying animation plays (rigged enemies fall with their death
  // clip, static meshes tip over), then the body bursts to ashes and vanishes
  // in place. It never moves down through the platform.
  public class EnemyDeathFall:MonoBehaviour {
+  public int Element=-1;public bool Undead;Renderer[] tinted;static MaterialPropertyBlock tintBlock;static readonly int ColorId=Shader.PropertyToID("_Color");
   float age,ashAt;bool ashed,tip;Transform visual;Quaternion rest;
   public void Setup(float wait){ashAt=wait;}
   void Start(){
@@ -441,12 +451,19 @@ namespace LostRealms {
    if(e&&e.Visual){visual=e.Visual.transform;rest=visual.localRotation;tip=!e.Visual.animator;}
    if(!tip)ashAt+=.7f;
    var idle=GetComponent<EnemyIdleMotion>();if(idle)idle.enabled=false;
+   // Elemental deaths (open-world DeathStyle): ember chars with small flames, frost freezes the pose solid,
+   // gale throws a swirl. Tint uses a property block, so no material copies.
+   if(e&&e.Visual&&Element>=0&&Element<=1)tinted=e.Visual.GetComponentsInChildren<Renderer>();
+   if(Element==0)Vfx.Play("ga_vfx_Flames_01",transform.position+Vector3.up*.5f,Quaternion.identity,e&&e.Boss?1f:.55f,transform);
+   if(Element==1&&e&&e.Visual&&e.Visual.animator)e.Visual.animator.speed=0f;
+   if(Element==2)Vfx.Play("ga_vfx_Tornado_01",transform.position,Quaternion.identity,e&&e.Boss?.9f:.5f);
   }
   void Update(){
    var g=RealmGame.I;if(g&&g.Screen==GameScreen.Playing)age+=Time.deltaTime;
    if(!ashed){
     if(tip&&visual){float t=Mathf.Clamp01(age/.5f);visual.localRotation=rest*Quaternion.Euler(-80f*t*t,0f,0f);}
-    if(age>=ashAt){ashed=true;AshPuff.Burst(transform.position+Vector3.up*.7f,new Color(.4f,.34f,.3f),34,1.5f,false);foreach(var r in GetComponentsInChildren<Renderer>(true))r.enabled=false;}
+    if(tinted!=null){tintBlock??=new MaterialPropertyBlock();var c=Color.Lerp(Color.white,CombatVfx.DeathTint[Element],Mathf.Clamp01(age/.5f));foreach(var r in tinted)if(r){r.GetPropertyBlock(tintBlock);tintBlock.SetColor(ColorId,c);r.SetPropertyBlock(tintBlock);}}
+    if(age>=ashAt){ashed=true;AshPuff.Burst(transform.position+Vector3.up*.7f,CombatVfx.AshColour(Element,Undead),34,1.5f,false);if(Element==1){Vfx.Play("ga_vfx_Impact_01",transform.position+Vector3.up*.8f,Quaternion.identity,1.1f);KenneyPuff.Burst(transform.position+Vector3.up*.8f,new Color(.7f,.92f,1f),16,1.1f);}foreach(var r in GetComponentsInChildren<Renderer>(true))r.enabled=false;}
    }else if(age>=ashAt+1f)Destroy(gameObject);
   }
  }

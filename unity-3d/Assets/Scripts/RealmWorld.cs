@@ -121,7 +121,7 @@ static readonly float[][] RouteY={
     new float[]{0,.8f,1.6f,2.4f,3.2f,3.9f,3.2f,2.4f,1.6f,.8f,0,0},
     new float[]{0,1,2,3,2,1,0,0}};
   int realm,level;Color top,stone,accent;System.Random random;
-public void Build(int stage,int world){if(stage>=21){BuildAstral(stage);return;}if(stage>=16){BuildStorm(stage);return;}level=stage;realm=world;IsBoss=stage==4||stage==7||stage==10||stage==15;random=new System.Random(stage*793);accent=RealmGame.Accents[world];
+public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>())gameObject.AddComponent<ExplorationPhysicsStep>();if(stage>=21){BuildAstral(stage);return;}if(stage>=16){BuildStorm(stage);return;}level=stage;realm=world;IsBoss=stage==4||stage==7||stage==10||stage==15;random=new System.Random(stage*793);accent=RealmGame.Accents[world];
     top=world==0?new Color(.18f,.38f,.29f):world==1?new Color(.63f,.38f,.20f):world==2?new Color(.59f,.75f,.82f):new Color(.32f,.22f,.27f);
     stone=world==0?new Color(.10f,.20f,.20f):world==1?new Color(.32f,.20f,.16f):world==2?new Color(.23f,.35f,.48f):new Color(.14f,.12f,.15f);
     RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogDensity=.011f;
@@ -1231,7 +1231,8 @@ public class RealmPickup:MonoBehaviour {
    if(rb)rb.MovePosition(candidate);
    transform.position=candidate;
    // ExplorationPhysicsStep batches the expanded realms before Hero.FixedUpdate.
-   if(Style<IslandMotionStyle.ExplorationOrbit)Physics.SyncTransforms();
+   // One batched sync per step (ExplorationPhysicsStep, now in every chapter) instead of one per ferry.
+   if(Style<IslandMotionStyle.ExplorationOrbit&&ExplorationPhysicsStep.Active<=0)Physics.SyncTransforms();
    Vector3 delta=transform.position-prior;
    if(riding){
     if(delta.y>0f){

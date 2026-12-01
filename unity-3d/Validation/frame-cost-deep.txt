@@ -1,0 +1,64 @@
+Frame cost census (2026-12-01 13:31, quality=Ultra, tag=deep)
+chapter | cpu ms avg/p95 | batches | setpass | tris k | GC KB/frame | renderers(active) | skinned | animators | lights rt/shadow | particle sys playing | colliders | behaviours | GOs | materials(load→+10s) | GOs(+10s)
+24 | 29.11/34.17 | 0 | 0 | 0 | 93.1 | 479(0 visible) | 26 | 20 | 7/1 | 14/19 | 152 | 293 | 1697 | 263→263 | 1702
+  behaviour types: MovingIsland×47, RealmPickup×38, CharacterVisual×24, Enemy×23, EnemyFlinch×23, EnemyAura×23, EnemyGroundPose×18, ExplorationSite×12, LocalizedWorldText×12, AstralFracture×7, VfxKill×7, ExpansionBillboard×6, ExplorationFind×5, RealmCheckpoint×4, EnemyIdleMotion×4, CheckpointVisual×4, GemVisual×3, AstralRoute×3
+  top markers (ms/frame over 90 frames, 269 markers):
+    55.937  FixedBehaviourUpdate
+    7.241  Update.ScriptRunBehaviourUpdate
+    7.240  BehaviourUpdate
+    0.823  Physics.RunSimulationStage
+    0.821  Physics.Simulate
+    0.660  LateBehaviourUpdate
+    0.468  Physics.SyncTransforms
+    0.260  Physics.SyncColliderTransformBatchJob
+    0.213  Physics.PrepareSimulationStage
+    0.127  MeshSkinning.Update
+    0.125  Physics.CalculateChangedColliderTransforms
+    0.121  Animators.Update
+    0.105  MeshSkinning.SkinOnGPU
+    0.102  GC.Collect
+    0.083  Physics.PublishResultsStage
+    0.066  Physics.FetchPhysXResults
+    0.066  MeshSkinning.SkinOnGPUNonBatched
+    0.062  Physics.ReadTransforms
+    0.059  Animator.ProcessGraph
+    0.059  Physics.UpdateRigidbodies
+    0.058  MeshSkinning.ComputeSkinning
+    0.056  Physics.SwapPhysXBuffersJob
+    0.055  Physics.RaycastAll
+    0.042  ParticleSystem.UpdateJob
+    0.041  Physics.SyncRigidbodyTransformBatchJob
+    0.037  Physics.WriteRigidbodyPoses
+    0.036  Physics.CalculateChangedBodyTransforms
+    0.034  Monobehaviour.OnMouse_
+25 | 31.40/35.11 | 0 | 0 | 0 | 101.8 | 476(0 visible) | 27 | 22 | 6/1 | 4/13 | 149 | 287 | 1663 | 268→268 | 1672
+  top markers (ms/frame over 8 frames, 269 markers):
+    681.937  FixedBehaviourUpdate
+    7.322  Update.ScriptRunBehaviourUpdate
+    7.322  BehaviourUpdate
+    4.858  Physics.RunSimulationStage
+    4.852  Physics.Simulate
+    2.427  Physics.SyncTransforms
+    1.453  Physics.SyncColliderTransformBatchJob
+    1.263  Physics.PrepareSimulationStage
+    0.729  LateBehaviourUpdate
+    0.659  Physics.CalculateChangedColliderTransforms
+    0.392  Physics.PublishResultsStage
+    0.305  Physics.FetchPhysXResults
+    0.291  Physics.ReadTransforms
+    0.277  Physics.UpdateRigidbodies
+    0.254  Physics.SwapPhysXBuffersJob
+    0.195  Physics.WriteRigidbodyPoses
+    0.194  Physics.SyncRigidbodyTransformBatchJob
+    0.182  Physics.CalculateChangedBodyTransforms
+    0.165  Physics.StoreInterpolationPoses
+    0.142  Animators.Update
+    0.125  MeshSkinning.Update
+    0.100  MeshSkinning.SkinOnGPU
+    0.095  Animator.ProcessGraph
+    0.092  Physics.SendEvents
+    0.076  ParticleSystem.UpdateJob
+    0.067  MeshSkinning.SkinOnGPUNonBatched
+    0.067  Physics.SendContactEvents
+    0.061  Physics.WriteColliderPoses
+Main-thread recorder last=653.56ms

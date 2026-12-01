@@ -6600,6 +6600,11 @@
       "arabic": "{0}/{1} فصلا",
       "context": "Phone UI",
       "maxCharacters": 70
-    }
+    },
+    {"key":"gfx.label","english":"GRAPHICS: ","arabic":"الرسومات: ","context":"Sanctuary graphics tier button","maxCharacters":70},
+    {"key":"gfx.low","english":"GRAPHICS: LOW","arabic":"الرسومات: منخفضة","context":"Sanctuary graphics tier button","maxCharacters":70},
+    {"key":"gfx.balanced","english":"GRAPHICS: BALANCED","arabic":"الرسومات: متوازنة","context":"Sanctuary graphics tier button","maxCharacters":70},
+    {"key":"gfx.high","english":"GRAPHICS: HIGH","arabic":"الرسومات: عالية","context":"Sanctuary graphics tier button","maxCharacters":70},
+    {"key":"gfx.ultra","english":"GRAPHICS: ULTRA","arabic":"الرسومات: فائقة","context":"Sanctuary graphics tier button","maxCharacters":70}
   ]
 }
