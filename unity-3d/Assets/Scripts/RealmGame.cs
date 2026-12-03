@@ -101,6 +101,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
    Adventure=ExpansionChapter.Build(World,Level); Storm=Level>=16&&Level<=20?World.GetComponent<StormChapter>():null;Astral=Level>=21?World.GetComponent<AstralChapter>():null;
    chapterLoadStage="crypt";
    Crypt=DungeonAdventure.Build(this);
+   chapterLoadStage="puzzles";
+   RealmPuzzles.Build(World,Level);
    chapterLoadStage="Aster";
    var hero=new GameObject("Aster"); hero.transform.SetParent(worldRoot); hero.transform.position=World.Spawn; Player=hero.AddComponent<Hero>(); Checkpoint=World.Spawn;
    if(!Player.Controller||!Player.Visual)throw new InvalidOperationException("Aster could not be initialized.");
@@ -584,13 +586,20 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
     Text(660,70,205,16,"AETHER",tinyC);
     float enFrac=Mathf.Clamp01(Player.Energy/100f);
     HudMeter(new Rect(660,88,205,14),enFrac,powerCols[Player.Power]);
+    // REALM BURST gauge (Round 12): fills from hits, kills and perfect defence; POWER at 100% unleashes it.
+    if(Player.CombatV2Active){
+     bool full=Player.BurstReady;float pulse=.7f+.3f*Mathf.Sin(Time.unscaledTime*6.5f);
+     HudMeter(new Rect(660,106,205,7),Player.BurstGauge/100f,full?new Color(1f,.82f,.35f,pulse):new Color(1f,.72f,.3f,.85f));
+     if(full)Text(660,113,205,16,Application.isMobilePlatform?"REALM BURST READY":"REALM BURST READY  [K]",tinyC);
+    }
 
     // Live timer and clickable pause use the same minimal panel artwork.
     Panel(882,20,135,48);Text(894,30,111,28,$"TIME {Clock(Elapsed)}",smallC);
     if(GlassHud.Ready?GlassHud.IconButton(new Rect(1035,20,120,48),"g_pause"):HudButton(new Rect(1035,20,120,48),"PAUSE"))Pause();
     ExplorationHud();
 
-     foreach(var foe in Enemies){if(!foe||!foe.gameObject.activeInHierarchy||foe.Boss||foe.Health<=0||Vector3.Distance(Player.transform.position,foe.transform.position)>12)continue;Vector3 v=Camera.main.WorldToViewportPoint(foe.transform.position+Vector3.up*(foe.Kind==6?2.9f:2.1f));float x=v.x*1280,y=(1-v.y)*720;if(v.z<=0||y<175||y>540||x<45||x>1235)continue;Box(new Rect(x-34,y,68,7),new Color(.03f,.07f,.08f,.85f));Box(new Rect(x-40,y,5,7),ElementColors[foe.WeakElement]);Box(new Rect(x-33,y+1,66*Mathf.Clamp01(foe.Health/foe.MaxHealth),5),ElementColors[foe.WeakElement]);}
+     foreach(var foe in Enemies){if(!foe||!foe.gameObject.activeInHierarchy||foe.Boss||foe.Health<=0||Vector3.Distance(Player.transform.position,foe.transform.position)>12)continue;Vector3 v=Camera.main.WorldToViewportPoint(foe.transform.position+Vector3.up*(foe.Kind==6?2.9f:2.1f));float x=v.x*1280,y=(1-v.y)*720;if(v.z<=0||y<175||y>540||x<45||x>1235)continue;Box(new Rect(x-34,y,68,7),new Color(.03f,.07f,.08f,.85f));Box(new Rect(x-40,y,5,7),ElementColors[foe.WeakElement]);Box(new Rect(x-33,y+1,66*Mathf.Clamp01(foe.Health/foe.MaxHealth),5),ElementColors[foe.WeakElement]);
+      if(Enemy.PoiseSystem&&foe.MaxPoise>0f){bool broken=foe.Broken;Box(new Rect(x-34,y+8,68,4),new Color(.03f,.07f,.08f,.8f));Box(new Rect(x-33,y+9,66*(broken?1f:Mathf.Clamp01(foe.Poise/foe.MaxPoise)),2),broken?new Color(1f,.8f,.3f,.6f+.4f*Mathf.Sin(Time.unscaledTime*10f)):new Color(.95f,.93f,.85f,.8f));}}
     // Boss Bar
     var boss=Enemies.Find(x=>x&&x.Boss&&x.Health>0);
     if(Crypt&&Crypt.Active&&Crypt.Room==4)boss=Crypt.Foes.Find(x=>x&&x.gameObject.activeInHierarchy&&x.Health>0);
@@ -598,6 +607,7 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
      Panel(418,122,472,60);
      Text(438,128,432,26,boss.Kind==31?"FRACTURE KEEPER / PHASE "+boss.BossPhase+" / "+(boss.AstralWard?new[]{"EMBER","FROST","GALE"}[boss.BossPhase-1]+" WARD":"EXPOSED"):boss.DisplayName+(boss.Boss?"   PHASE "+boss.BossPhase+"/3":"   OATHKEEPER'S VIGIL"),small);
      HudMeter(new Rect(438,160,432,14),Mathf.Clamp01(boss.Health/boss.MaxHealth),new Color(.85f,.18f,.22f));
+     if(Enemy.PoiseSystem&&boss.MaxPoise>0f){bool broken=boss.Broken;Box(new Rect(438,176,432,4),new Color(.03f,.07f,.08f,.8f));Box(new Rect(438,176,432*(broken?1f:Mathf.Clamp01(boss.Poise/boss.MaxPoise)),4),broken?new Color(1f,.8f,.3f,.6f+.4f*Mathf.Sin(Time.unscaledTime*10f)):new Color(.95f,.93f,.85f,.85f));}
     }
 
     // Boss title card: fades in, holds, fades out on guardian levels.
@@ -674,7 +684,8 @@ try{if(!Testing&&PlayerPrefs.HasKey("LostRealms3D.v2"))Save=JsonUtility.FromJson
       GlassHud.Button(TouchRouter.ActionRect(2),"g_sword",touch.BladeHeld||(ed&&Input.GetKey(KeyCode.J)),null,.5f,true);
       GlassHud.Button(TouchRouter.ActionRect(3),"g_jump",touch.Jump||(ed&&Input.GetKey(KeyCode.Space)));
       GlassHud.Button(TouchRouter.ActionRect(0),"g_dash",touch.Dodge||(ed&&Input.GetKey(KeyCode.LeftShift)),null,.52f);
-      GlassHud.Button(TouchRouter.ActionRect(1),el==0?"g_flame":el==1?"g_frost":"g_gale",touch.Power||(ed&&Input.GetKey(KeyCode.K)),Player.Energy>=28-Save.powerRank*2?elem:GlassHud.IconDim,.5f);
+      GlassHud.Button(TouchRouter.ActionRect(1),el==0?"g_flame":el==1?"g_frost":"g_gale",touch.Power||(ed&&Input.GetKey(KeyCode.K)),Player.BurstReady?new Color(1f,.85f,.4f):Player.Energy>=28-Save.powerRank*2?elem:GlassHud.IconDim,.5f,Player.BurstReady);
+      if(Player.CombatV2Active)GlassHud.GaugeRing(TouchRouter.ActionRect(1),Player.BurstGauge/100f,elem,Player.BurstReady);
       GlassHud.Button(TouchRouter.ActionRect(4),"g_shield",touch.Parry||(ed&&Input.GetKey(KeyCode.L)),null,.48f);
       GlassHud.Button(TouchRouter.ActionRect(5),"g_spark",touch.SpellHeld||(ed&&Input.GetKey(KeyCode.F)),Player.Energy>=15?elem:GlassHud.IconDim,.54f);
      }else{

@@ -24,7 +24,10 @@ namespace LostRealms {
     for(int i=0;i<4;i++){
      hero.transform.rotation=Quaternion.Euler(0,90*i,0);yield return null;yield return null;
      Vector3 palm=finger?Vector3.Lerp(hand.position,finger.position,.65f):hand.position;
-     check(Vector3.Distance(mesh.transform.TransformPoint(EquippedWeapon.GripAnchorPoint(id,mesh.localBounds)),palm)<.015f,id+" handle remains in palm at yaw "+i);
+     if(eq.GripV2&&WeaponGrip.HandFrame(hero.Visual.animator,out var gripPalm,out _,out _)){
+      // Grip V2: the measured handle point sits at the fist's grip centre.
+      check(Vector3.Distance(eq.transform.GetChild(0).TransformPoint(WeaponGrip.For(id).grip),gripPalm)<.02f,id+" handle remains in palm at yaw "+i);
+     }else check(Vector3.Distance(mesh.transform.TransformPoint(EquippedWeapon.GripAnchorPoint(id,mesh.localBounds)),palm)<.015f,id+" handle remains in palm at yaw "+i);
      if(i==0)Capture(hero,id+"-held",false);
     }
    }

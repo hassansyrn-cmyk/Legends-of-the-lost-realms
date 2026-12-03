@@ -17,6 +17,8 @@ namespace LostRealms {
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-stage2Focused")>=0){yield return null;yield return ExpansionStage2Checks.Run(Check);Check(runtimeErrors==0,"Stage 2 checks emit no runtime errors");Debug.Log("EXPANSION_STAGE2_TESTS_PASSED "+assertions);Quit(0);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-expansionFocused")>=0){yield return null;yield return ExpansionChecks.Run(Check,value=>move=value,()=>jump=true);Check(runtimeErrors==0,"Expansion checks emit no runtime errors");Debug.Log("EXPANSION_STAGE1_TESTS_PASSED "+assertions);Quit(0);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-guardianOnly")>=0){yield return null;yield return GuardianCombatChecks.Run(Check);Check(runtimeErrors==0,"Guardian patterns emit no runtime errors");Debug.Log("GUARDIAN_PATTERN_TESTS_PASSED "+assertions);Quit(0);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-gripFocused")>=0){yield return null;yield return WeaponHoldChecks.Run(Check);Check(runtimeErrors==0,"Grip checks emit no runtime errors");Debug.Log("GRIP_TESTS_PASSED "+assertions);Quit(0);yield break;}
+   if(Array.IndexOf(Environment.GetCommandLineArgs(),"-overhaulFocused")>=0){yield return null;yield return OverhaulChecks.Run(Check,value=>move=value);Check(runtimeErrors==0,"Overhaul checks emit no runtime errors");Debug.Log("OVERHAUL_TESTS_PASSED "+assertions);Quit(0);yield break;}
    if(Array.IndexOf(Environment.GetCommandLineArgs(),"-combatFxFocused")>=0){
     // Open-world combat SFX/VFX port: sound groups resolve, elemental deaths and dash afterimages run clean.
     yield return null;yield return ArsenalChecks.Run(Check);
@@ -241,6 +243,8 @@ target.Hit(999,0,true);Check(target.Health==0,"Combat can defeat enemies");
    yield return ExpansionStage3Checks.Run(Check,value=>move=value,()=>jump=true);
    yield return ExpansionStage4Checks.Run(Check,value=>move=value,()=>jump=true);
    yield return ExpansionStage5Checks.Run(Check,value=>move=value,()=>jump=true);
+   yield return OverhaulChecks.Run(Check,value=>move=value);
+   yield return WeaponHoldChecks.Run(Check);
    g.LoadLevel(1);yield return new WaitForSeconds(.6f);string outDir=Path.GetFullPath(Path.Combine(Application.dataPath,"../Validation"));Directory.CreateDirectory(outDir);string captureDir=Path.Combine(outDir,"QualityUpgrade-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss"));Directory.CreateDirectory(captureDir);Capture(captureDir+"/Verdant.png");
    g.LoadLevel(7);yield return new WaitForSeconds(.4f);g.Player.Warp(g.World.Route[g.World.Route.Count-1]+new Vector3(0,.1f,-5));yield return new WaitForSeconds(.4f);Capture(captureDir+"/Sunscar.png");
    g.LoadLevel(10);yield return new WaitForSeconds(.4f);g.Player.Warp(g.World.Route[g.World.Route.Count-1]+new Vector3(0,.1f,-5));yield return new WaitForSeconds(.4f);Capture(captureDir+"/Whiteout.png");

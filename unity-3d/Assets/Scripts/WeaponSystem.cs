@@ -237,7 +237,7 @@ public static class WeaponCatalog {
    }
    return new Vector3(0f,bounds.min.y+bounds.size.y*fraction,0f);
   }
-  static Vector3 BladeAxis(WeaponId id){
+  public static Vector3 BladeAxis(WeaponId id){
    if(id==WeaponId.FantasyGreatsword)return new Vector3(-.64f,-.768f,0);
    if(id==WeaponId.FierySword)return new Vector3(.707f,-.707f,0);
    if(id==WeaponId.Soulreaper)return Vector3.up;
@@ -254,7 +254,8 @@ public static class WeaponCatalog {
    if(id==WeaponId.AstersBlade)return Quaternion.Inverse(Quaternion.LookRotation(new Vector3(0.4547f,0.1875f,0.8707f).normalized,new Vector3(-0.2995f,-0.8884f,0.3477f).normalized));
       return Quaternion.identity;
   }
-  public WeaponId Id;GameObject model;
+  public WeaponId Id;GameObject model;bool gripV2;
+  public bool GripV2=>gripV2;
   Hero hero;Transform hand;float drawnUntil,draw;
   Vector3 bladeDir=Vector3.up,flatDir=Vector3.forward,center;bool measured;
   TrailRenderer trail;static readonly float BackGap=.15f;
@@ -281,6 +282,9 @@ public static class WeaponCatalog {
     var mesh=equipped.model.GetComponentInChildren<Renderer>();
     if(mesh)equipped.model.transform.localPosition-=root.transform.InverseTransformPoint(mesh.transform.TransformPoint(GripAnchorPoint(id,mesh.localBounds)));
    }
+   // Grip V2: the measured handle seated in the fist (the chakram is a disc, it keeps its own hold).
+   var grip=WeaponGrip.Enabled&&id!=WeaponId.MoonChakram?WeaponGrip.For(id):default;
+   if(grip.ok){WeaponGrip.Seat(equipped.model.transform,grip);equipped.gripV2=true;}
    equipped.Measure();
    equipped.BuildTrail(definition);
    equipped.Sheath(out var pos,out var rot);equipped.transform.SetPositionAndRotation(pos,rot);
@@ -354,7 +358,7 @@ public static class WeaponCatalog {
    if(!hero||!hero.Visual||!hand||!model)return;
    if(InFlight)return;
    string state=hero.Visual.CurrentState;
-   if(state.StartsWith("attack_")||state=="charged")drawnUntil=Time.time+1.1f;
+   if(state.StartsWith("attack_")||state=="charged"||state=="burst")drawnUntil=Time.time+1.1f;
    bool shouldDraw=Time.time<drawnUntil;
    if(Id==WeaponId.Soulreaper&&draw<1f&&(state.StartsWith("attack_")||state=="charged")){draw=1f;if(trail){trail.emitting=false;trail.Clear();}}
    if(trail)trail.emitting=shouldDraw&&draw>=.9f;
@@ -364,10 +368,16 @@ public static class WeaponCatalog {
     var knuckle=hero.Visual.animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
     if(knuckle)handPosition=Vector3.Lerp(hand.position,knuckle.position,.65f);
    }
-   if(draw>=1f){transform.SetPositionAndRotation(handPosition,hand.rotation);return;}
+   Quaternion handRotation=hand.rotation;
+   if(gripV2&&WeaponGrip.HandFrame(hero.Visual.animator,out var gripPos,out var gripRot,out var palm)){
+    WeaponGrip.Fist(hero.Visual.animator,palm,draw);
+    WeaponGrip.HandFrame(hero.Visual.animator,out gripPos,out gripRot,out palm); // after the fingers close
+    handPosition=gripPos;handRotation=gripRot;
+   }
+   if(draw>=1f){transform.SetPositionAndRotation(handPosition,handRotation);return;}
    Sheath(out var pos,out var rot);
    transform.position=Vector3.Lerp(pos,handPosition,draw);
-   transform.rotation=Quaternion.Slerp(rot,hand.rotation,draw);
+   transform.rotation=Quaternion.Slerp(rot,handRotation,draw);
   }
   static Transform FindHand(CharacterVisual visual){
    if(visual&&visual.animator){var hand=visual.animator.GetBoneTransform(HumanBodyBones.RightHand);if(hand)return hand;}

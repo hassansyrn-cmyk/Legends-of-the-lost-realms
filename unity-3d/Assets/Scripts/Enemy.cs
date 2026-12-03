@@ -73,14 +73,16 @@ namespace LostRealms {
     // Block Aster: a real (non-trigger) capsule so the CharacterController
     // cannot walk through the enemy. Damage stays manual (no contact damage).
     BuildBody(boss?(kind==9?4.5f:3.6f):kind==30?2.1f:kind==29?1.9f:kind==27?2.25f:kind==26?1.8f:kind==25?2.1f:kind==24?2.4f:kind==23?1.95f:kind==22?1.5f:kind==6?2.5f:kind==14?2.2f:kind==15?1.7f:kind==16?1.35f:kind==17?1.85f:kind==18?.9f:kind==19?1.75f:kind==20?1.4f:1.65f,boss?(kind==9?1.35f:1.15f):kind==18?.4f:kind>=14?.55f:.5f);
+    InitPoise();
 
    }
    void Update(){var game=RealmGame.I;if(game.Screen!=GameScreen.Playing)return;float dt=Time.deltaTime;
    desiredMotion=Vector3.zero;
    if(state==State.Dead)return;
+   TickCombatV2(dt);
    if(falling){CancelNamedSignature();return;}
    if(!(Kind==31&&AstralWard)&&RealmGame.I.Elapsed<burnUntil&&RealmGame.I.Elapsed>=burnTick){burnTick=RealmGame.I.Elapsed+.7f;ApplyDamage(.5f);if(Health<=0)return;}
-   if(RealmGame.I.Elapsed<freezeUntil){Visual.Play("idle");return;}
+   if(RealmGame.I.Elapsed<freezeUntil){if(Boss||!PoiseSystem)Visual.Play("idle");return;} // V2: non-bosses freeze solid mid-pose
    if(bodyMat!=null&&RealmGame.I.Elapsed>=flashUntil)bodyMat.SetColor("_EmissionColor",Color.black);
    if(Boss){int next=Health<MaxHealth*.33f?3:Health<MaxHealth*.67f?2:1;if(next>phase){phase=next;game.Tell(DisplayName+" / PHASE "+phase);Vfx.Play("ga_vfx_Shockwave_01",transform.position+Vector3.up*1.5f,Quaternion.identity,1.7f);game.Sound("boss_roar_"+Kind,RealmAudio.BossPitch(Kind));}}
     if(Boss&&Kind!=28&&Kind!=31&&phase>=2&&RealmGame.I.Elapsed>=bossAddAt){bossAddAt=RealmGame.I.Elapsed+(15f-RealmGame.I.Realm*2f);SummonHeralds();}
@@ -208,6 +210,7 @@ namespace LostRealms {
     if(Health<=0||!gameObject.activeInHierarchy)return;
     if(Kind==31&&AstralWard){DamageTip.Show(transform.position+Vector3.up*2,"WARD — MATCH THE FOCUS",new Color(.7f,.5f,1));return;}
     RealmGame.I?.ComboHit();
+    bool wasBurning=Burning,wasFrozen=Frozen,trueElemental=elemental; // statuses before this blow (elemental reactions)
     bool weak=power>=0&&power<3&&Weakness[Mathf.Clamp(Kind,0,Codex.Kinds-1)]==power;
     if(weak)elemental=true;
     lastHitElement=elemental&&power>=0&&power<3?power:-1;
@@ -222,7 +225,10 @@ namespace LostRealms {
       if(power==0){burnUntil=RealmGame.I.Elapsed+3;burnTick=RealmGame.I.Elapsed+.7f;}
       if(power==1){CancelNamedSignature();freezeUntil=RealmGame.I.Elapsed+(Boss?.6f:2.2f);if(IsLavaBoss)Stun(.6f);if(warning){var countdown=warning.GetComponent<CombatTelegraph>();if(countdown)countdown.HoldUntil(freezeUntil);}}
       if(power==2){
-       PushBack((transform.position-RealmGame.I.Player.transform.position).normalized,Boss?1f:2.8f,0.22f);
+       Vector3 away=(transform.position-RealmGame.I.Player.transform.position).normalized;
+       // V2 gale: an updraft that lifts light foes into a juggle instead of a long shove toward the edge.
+       if(PoiseSystem&&!Boss&&trueElemental&&Controller&&Controller.enabled)Launch(away,6.2f,1.1f);
+       else PushBack(away,Boss?1f:2.8f,0.22f);
        Vfx.Play("ga_vfx_Implosion_01",transform.position+Vector3.up*.8f,Quaternion.identity,.8f);
       }
      }
@@ -231,6 +237,7 @@ namespace LostRealms {
      PushBack(k,Boss?.4f:1.2f,.18f);
 
     float real=damage*(Boss&&state==State.Recover?1.35f:1)*(weak?1.5f:1);
+    if(elemental)ElementalReaction(power,wasBurning,wasFrozen,ref real);
     if(freezeUntil>RealmGame.I.Elapsed&&(power==1||damage>=2.4f)){
      freezeUntil=0;real*=1.5f;
      Vfx.Play("ga_vfx_Impact_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.2f);KenneyPuff.Burst(transform.position+Vector3.up*(Boss?1.8f:.9f),new Color(.7f,.92f,1f),14,1f); // ga_vfx_Nova_01 is not in the project
@@ -271,6 +278,8 @@ namespace LostRealms {
      var collider=GetComponent<Collider>();if(collider)collider.enabled=false;
      RealmGame.I.Coins+=Boss?20:3;RealmGame.I.Kills++;RealmGame.I.Sound(Boss?"enemy_defeat":DefeatVoice(Kind));
      CombatFeel.OnEnemyKilled(this);
+     if(RealmGame.I.Player)RealmGame.I.Player.AddBurst(Boss?30f:6f);
+     if(Visual)Visual.Freeze=false;
      CombatVfx.OnKill(this);
     if(RealmGame.I.Elapsed<burnUntil){
      Vfx.Play("ga_vfx_Explosion_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.15f);

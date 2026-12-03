@@ -57,6 +57,22 @@ namespace LostRealms {
    GUI.matrix=saved;GUI.color=savedColor;
   }
 
+  // REALM BURST gauge (Round 12): a ring of beads around a round button, filled clockwise from the top;
+  // pulses gold with an outer halo when the burst is ready.
+  public static void GaugeRing(Rect virtualRect,float fraction,Color color,bool ready){
+   var saved=GUI.matrix;var savedColor=GUI.color;GUI.matrix=Matrix4x4.identity;
+   Rect r=Round(virtualRect);float rad=r.width*.56f;Vector2 c=r.center;
+   const int n=30;float dot=Mathf.Max(3f,r.width*.075f);float pulse=.6f+.4f*Mathf.Sin(Time.unscaledTime*6.5f);
+   for(int i=0;i<n;i++){
+    float k=(i+.5f)/n;bool on=ready||k<=fraction;float a=-Mathf.PI*.5f+k*Mathf.PI*2f;
+    Vector2 p=c+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*rad;
+    Color col=!on?new Color(1f,1f,1f,.13f):ready?new Color(Gold.r,Gold.g,Gold.b,pulse):new Color(color.r,color.g,color.b,.9f);
+    Draw(new Rect(p.x-dot*.5f,p.y-dot*.5f,dot,dot),"circle",col);
+   }
+   if(ready){var halo=new Rect(r.x-r.width*.2f,r.y-r.height*.2f,r.width*1.4f,r.height*1.4f);Draw(halo,"ringThin",new Color(Gold.r,Gold.g,Gold.b,.35f+.45f*pulse));}
+   GUI.matrix=saved;GUI.color=savedColor;
+  }
+
   // The stick: a see-through ring, a faint inner ring and a soft knob with a white rim.
   public static void Stick(Vector2 virtualCenter,float virtualRadius,Vector2 move,float travel){
    var saved=GUI.matrix;var savedColor=GUI.color;GUI.matrix=Matrix4x4.identity;

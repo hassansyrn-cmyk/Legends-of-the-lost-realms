@@ -87,6 +87,9 @@ namespace LostRealms {
  public enum IslandArchetype { Standard, Arena, NarrowBridge, SteppingStones, TieredPlatform, MovingFerry }
  public enum IslandMotionStyle { Sinusoidal, PingPongDwell, VerticalElevator, Orbit, DiagonalWave, PendulumSway, FigureEight, ExplorationShuttle, ExplorationOrbit, ExplorationEight, ExplorationLift }
  public partial class RealmWorld:MonoBehaviour {
+  public struct PuzzleSlot{public Transform island;public float width,length;public int index;}
+  public readonly List<PuzzleSlot> PuzzleSlots=new List<PuzzleSlot>();
+  bool placedFireBar,placedLaser;
   public Vector3 Spawn;public bool IsBoss;public float EndZ; public readonly List<Vector3> Route=new List<Vector3>();
 static readonly float[][] RouteX={
     new float[]{0,1,2,2,0,-1,-2,-1,0,2,1,0},
@@ -162,6 +165,8 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
     float length=last?15:arch==IslandArchetype.Arena?13f:arch==IslandArchetype.NarrowBridge?14f:arch==IslandArchetype.TieredPlatform?10f:arch==IslandArchetype.MovingFerry?6f:arch==IslandArchetype.SteppingStones?8f:8.3f;
     if(ExpansionChapter.EnabledFor(stage)&&System.Array.IndexOf(ChapterAdventure.Get(stage).Route,i)>=0&&arch!=IslandArchetype.Arena)arch=IslandArchetype.Standard;
     var islandObj=Island(p,width,length,i,arch,last&&IsBoss);if(islandObj)ExpansionChapter.Reserve(islandObj.transform,stage,i);if(i==0)Spawn=p+Vector3.up*.05f;
+    // Round 12 puzzle shrines: roomy route islands that carry no authored objective.
+    if(islandObj&&!last&&i>=2&&(arch==IslandArchetype.Standard||arch==IslandArchetype.TieredPlatform)&&!(ExpansionChapter.EnabledFor(stage)&&System.Array.IndexOf(ChapterAdventure.Get(stage).Route,i)>=0))PuzzleSlots.Add(new PuzzleSlot{island=islandObj.transform,width=width,length=length,index=i});
      if(i==1&&islandObj){
       var tk=realm==1?DartTurret.TurretKind.Lion:(realm==2?DartTurret.TurretKind.Dragon:(realm==3?(stage%2==0?DartTurret.TurretKind.Dragon:DartTurret.TurretKind.Lion):DartTurret.TurretKind.Stone));
       Vector3 spot=NudgeSpot(islandObj.transform,new Vector3(-width*.34f,.05f,length*.25f),1.4f,width,length);
@@ -351,8 +356,15 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
      if(realm==2)pool.Add("totem");
      if(realm==1){pool.Add("serpent");pool.Add("brazier");}
      if(realm==3)pool.Add("brazier");
+     // Round 12 rhythm traps: jump the swinging fire chain (3+) and the sweeping arcane beam (6+).
+     if(level>=3&&arch!=IslandArchetype.TieredPlatform){pool.Add("firebar");if(realm==1||realm==3)pool.Add("firebar");}
+     if(level>=6&&arch!=IslandArchetype.TieredPlatform){pool.Add("laser");if(realm==2)pool.Add("laser");}
      if(hasSpeedRing)pool.RemoveAll(t=>t=="boulder");
     string pick=null;
+    // Round 12: every chapter shows its new rhythm trap at least once (first trapped islands get it).
+    bool firstSlot=usedTypes.Count<=(arch==IslandArchetype.Arena?1:0)&&arch!=IslandArchetype.TieredPlatform;
+    if(firstSlot&&level>=3&&!placedFireBar)pick="firebar";
+    else if(firstSlot&&level>=6&&!placedLaser)pick="laser";
     for(int attempt=0;attempt<8&&pick==null;attempt++){
      var candidate=pool[(random.Next(pool.Count)+attempt)%pool.Count];
      if(!usedTypes.Contains(candidate))pick=candidate;
@@ -386,6 +398,8 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
       case "totem":{Vector3 spot=NudgeSpot(island,new Vector3((usedTypes.Count>1?-1f:1f)*width*.22f,.12f,length*.16f),1.5f,width,length);FrostTotem.Place(island,spot,accent,stone);break;}
       case "serpent":{Vector3 spot=NudgeSpot(island,new Vector3((usedTypes.Count>1?1f:-1f)*width*.24f,.12f,length*.20f),1.4f,width,length);SerpentStatue.Place(island,spot,accent,stone);break;}
       case "wind":{Vector3 spot=NudgeSpot(island,new Vector3((usedTypes.Count>1?1f:-1f)*width*.22f,.08f,0),1.6f,width,length);WindVent.Place(island,spot,new Vector3(usedTypes.Count>1?1f:-1f,0,0),accent);break;}
+      case "firebar":{if(WideSpot(island,width,length,new Vector3((usedTypes.Count>1?-1f:1f)*width*.1f,.05f,length*.06f),1.6f,out var spot)){FireBar.Place(island,spot,accent,level,random);placedFireBar=true;}break;}
+      case "laser":{if(WideSpot(island,width,length,new Vector3((usedTypes.Count>1?1f:-1f)*width*.14f,.05f,-length*.08f),1.5f,out var spot)){ArcaneLaser.Place(island,spot,accent,level,Mathf.Min(width,length)*.4f,random);placedLaser=true;}break;}
      case "geyser":{
       Vector3 gp=new Vector3(usedTypes.Count>1?.8f:-.8f,.08f,1f);float maxZ=length*.5f-1.2f;
       for(int n=0;n<3&&!TrapArt.IsClear(island,gp,1.5f);n++){
@@ -430,6 +444,15 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
    // Nudge a trap spot until it clears reserved footprints, clamped to deck.
    // Candidates spiral out so a crowded island still finds a flank.
    static readonly Vector2[] NudgeCand={new Vector2(1.6f,0),new Vector2(-1.6f,0),new Vector2(2.6f,1.8f),new Vector2(-2.6f,-1.8f),new Vector2(3.4f,0),new Vector2(-3.4f,0),new Vector2(0,2.6f),new Vector2(0,-2.6f)};
+   // Round 12 rhythm traps need room to swing: scan the whole deck for the free spot nearest the wanted one.
+   bool WideSpot(Transform island,float width,float length,Vector3 desired,float radius,out Vector3 spot){
+    spot=desired;float best=float.MaxValue;bool found=false;
+    for(float x=-width*.5f+1.4f;x<=width*.5f-1.4f+.01f;x+=.5f)for(float z=-length*.5f+1.4f;z<=length*.5f-1.4f+.01f;z+=.5f){
+     var c=new Vector3(x,desired.y,z);if(!TrapArt.IsClear(island,c,radius))continue;
+     float d=(c-desired).sqrMagnitude;if(d<best){best=d;spot=c;found=true;}
+    }
+    return found;
+   }
    Vector3 NudgeSpot(Transform island,Vector3 spot,float radius,float width,float length){
     if(TrapArt.IsClear(island,spot,radius))return spot;
     foreach(var o in NudgeCand){
