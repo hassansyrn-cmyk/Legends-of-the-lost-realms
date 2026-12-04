@@ -1,0 +1,5 @@
+Animation Footprint Report (2026-12-04 21:57)
+Scanned non-Aster clips: 202 | Modified: 192 | Skipped protected Aster clips: 28
+Constant scale curves stripped: 1455
+Keyframes: 948,163 -> 325,109
+Total Size: 498.42 MB -> 212.91 MB (Saved 285.51 MB)

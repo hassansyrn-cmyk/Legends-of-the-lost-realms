@@ -64,12 +64,14 @@ namespace LostRealms {
    // Tiny leaf contacts are fine; solid visual intersections are not.
    a.Expand(-.08f);b.Expand(-.08f);return a.Intersects(b);
   }
-  public static bool Supported(Transform island,Transform root,Bounds bounds,out float height){
+  public static bool Supported(Transform island,Transform root,Bounds bounds,out float height,bool useSpatialCache=false){
    height=0;float min=float.PositiveInfinity,max=float.NegativeInfinity;
    Vector3[] points={bounds.center,bounds.center+Vector3.right*bounds.extents.x*.85f,bounds.center-Vector3.right*bounds.extents.x*.85f,bounds.center+Vector3.forward*bounds.extents.z*.85f,bounds.center-Vector3.forward*bounds.extents.z*.85f,bounds.center+new Vector3(bounds.extents.x*.85f,0,bounds.extents.z*.85f),bounds.center+new Vector3(-bounds.extents.x*.85f,0,bounds.extents.z*.85f),bounds.center+new Vector3(bounds.extents.x*.85f,0,-bounds.extents.z*.85f),bounds.center-new Vector3(bounds.extents.x*.85f,0,bounds.extents.z*.85f)};
    foreach(var p in points){
     var local=island.InverseTransformPoint(p);
-    if(!RealmProps.TryDeckSurface(island,local.x,local.z,root,out float y))return false;
+    float y;
+    if(useSpatialCache){if(!IslandSpatialMap.TryGetDeckY(island,local.x,local.z,(lx,lz)=>{bool ok=RealmProps.TryDeckSurface(island,lx,lz,root,out float sy);return (ok,sy);},out y))return false;}
+    else if(!RealmProps.TryDeckSurface(island,local.x,local.z,root,out y))return false;
     y=island.TransformPoint(new Vector3(local.x,y,local.z)).y;min=Mathf.Min(min,y);max=Mathf.Max(max,y);
    }
    height=max;return max-min<=.18f;
@@ -140,7 +142,7 @@ namespace LostRealms {
      if(!Soft(t)&&t.name!="Prop Gate_01"&&Mathf.Abs(local.x)<foot.extents.x+1.05f)continue;
      // Honor complete trap sweep reservations, not just the collider's current pose.
      if(!Soft(t)&&!TrapArt.IsClear(island,new Vector3(local.x,.05f,local.z),Mathf.Max(original.extents.x,original.extents.z)))continue;
-     if(!Supported(island,t,foot,out float y))continue;
+     if(!Supported(island,t,foot,out float y,true))continue;
      offset.y=y-original.min.y;b.center+=Vector3.up*offset.y;foot.center+=Vector3.up*offset.y;
      if(!ClearInteractions(world,foot))continue;
      bool blocked=false;

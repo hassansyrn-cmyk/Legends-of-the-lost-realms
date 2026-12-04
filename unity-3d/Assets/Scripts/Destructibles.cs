@@ -29,7 +29,8 @@ namespace LostRealms {
  // Pushable block: a real rigidbody the CharacterController shoves via
  // Hero.OnControllerColliderHit. Rotation is frozen so it slides like a crate.
  public sealed class PushableBlock:MonoBehaviour {
-  Rigidbody body;Collider shape;
+  Rigidbody body;Collider shape;float nextCrushAt;
+  public void ApplyGaleImpulse(Vector3 dir){if(!body||body.isKinematic)return;dir.y=0;if(dir.sqrMagnitude>.01f)body.AddForce(dir.normalized*7.5f,ForceMode.VelocityChange);}
   void Start(){
    body=GetComponent<Rigidbody>();shape=GetComponent<Collider>();
    body.useGravity=true;body.linearDamping=0f;
@@ -48,6 +49,20 @@ namespace LostRealms {
    var velocity=body.linearVelocity;
    float drag=Mathf.Exp(-5f*Time.fixedDeltaTime);
    velocity.x*=drag;velocity.z*=drag;body.linearVelocity=velocity;
+   float hSpd=new Vector2(velocity.x,velocity.z).magnitude;
+   if(hSpd>1.6f&&Time.time>=nextCrushAt){
+    var foes=g.RentEnemySnapshot();
+    try{for(int i=0;i<foes.Count;i++){
+     var e=foes[i];if(!e||e.Health<=0)continue;
+     Vector3 d=e.transform.position-transform.position;if(Mathf.Abs(d.y)>1.6f)continue;d.y=0;
+     if(d.magnitude<=1.25f+e.Radius){
+      e.Hit(4.5f,-1,false,new Vector3(velocity.x,0,velocity.z).normalized,true);
+      if(!e.Boss)e.Stun(1.2f);
+      DamageTip.Show(e.transform.position+Vector3.up*1.9f,"CRUSHED!",new Color(1f,.75f,.3f));
+      nextCrushAt=Time.time+.6f;break;
+     }
+    }}finally{g.ReturnEnemySnapshot(foes);}
+   }
    bool supported=false;
    foreach(var hit in Physics.RaycastAll(body.position+Vector3.up*.08f,Vector3.down,.2f,~0,QueryTriggerInteraction.Ignore)){
     if(hit.collider==shape||Physics.GetIgnoreCollision(shape,hit.collider)||hit.normal.y<.5f)continue;

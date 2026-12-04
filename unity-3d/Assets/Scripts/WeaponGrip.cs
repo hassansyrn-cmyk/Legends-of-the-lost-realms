@@ -17,6 +17,7 @@ namespace LostRealms {
   [System.Serializable] class Table{public List<Entry> grips;}
   static Dictionary<int,Data> table;
   public static Data For(WeaponId id){
+   if(WeaponCatalog.IsUnarmedWeapon(id))return new Data{ok=true,grip=Vector3.zero,blade=Vector3.forward,edge=Vector3.up};
    if(table==null){
     table=new Dictionary<int,Data>();
     var text=Resources.Load<TextAsset>("Weapons/weapon_grips");

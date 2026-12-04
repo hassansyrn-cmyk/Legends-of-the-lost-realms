@@ -722,7 +722,8 @@ namespace LostRealms {
  // =========================================================================
  public sealed class ExplosiveBarrel:MonoBehaviour {
   public static readonly List<ExplosiveBarrel> All=new List<ExplosiveBarrel>();
-  Color barrelColor;bool exploded;
+  Color barrelColor;bool exploded;float chainAt=-1f;
+  public static void Place(Transform parent,Vector3 localPos)=>Place(parent,localPos,new Color(1f,.42f,.14f));
   public static void Place(Transform parent,Vector3 localPos,Color color){
    var go=new GameObject("Explosive barrel");go.transform.SetParent(parent,false);go.transform.localPosition=localPos;
    var b=go.AddComponent<ExplosiveBarrel>();b.barrelColor=color;
@@ -734,32 +735,51 @@ namespace LostRealms {
   }
   void OnDestroy(){All.Remove(this);}
   void Update(){
-   var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||!g.Player||exploded)return;
+   var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||exploded)return;
+   if(chainAt>0f&&Time.time>=chainAt){chainAt=-1f;Detonate(true);return;}
    // Explode on weapon blade slash near barrel
-   if(g.Player.Attacking&&Vector3.Distance(transform.position,g.Player.transform.position)<2.2f){
-    Explode();
+   if(g.Player&&g.Player.Attacking&&Vector3.Distance(transform.position,g.Player.transform.position)<2.2f){
+    Detonate(true);
    }
   }
-  public void Explode(){
+  public void TriggerDelayed(float delay){if(!exploded&&chainAt<0f)chainAt=Time.time+delay;}
+  public void Explode()=>Detonate(false);
+  public void Detonate(bool byPlayer=true){
    if(exploded)return;exploded=true;All.Remove(this);
    var g=RealmGame.I;
-   g.TrapSound("impact",transform.position,4f,20f,1.0f);
-   Vfx.Play("ga_vfx_FireBall_01",transform.position+Vector3.up*.5f,Quaternion.identity,1.4f);
-   ImpactMarks.Place(transform.position,1.4f,new Color(.15f,.1f,.08f));
-   // AoE blast to enemies
+   Vector3 at=transform.position;
+   if(g)g.TrapSound("impact",at,4f,20f,1.0f);
+   if(g&&g.CameraRig)g.CameraRig.Shake=Mathf.Max(g.CameraRig.Shake,.3f);
+   Vfx.Play("ga_vfx_FireBall_01",at+Vector3.up*.5f,Quaternion.identity,1.4f);
+   Pulse.Create(at+Vector3.up*.18f,4.5f,new Color(1f,.42f,.12f),.38f);
+   KenneyPuff.Burst(at+Vector3.up*.4f,new Color(1f,.45f,.15f),16,1.3f);
+   ImpactMarks.Place(at,1.4f,new Color(.15f,.1f,.08f));
+   // AoE blast + chain ignition to enemies
    if(g&&g.Enemies!=null){
-    foreach(var foe in g.Enemies){
-     if(!foe||foe.Health<=0)continue;
-     float dist=Vector3.Distance(transform.position,foe.transform.position);
-     if(dist<4.5f){
-      foe.HitByTrap(3.5f,0,false,(foe.transform.position-transform.position).normalized);
+    var foes=g.RentEnemySnapshot();
+    try{for(int i=0;i<foes.Count;i++){
+     var foe=foes[i];if(!foe||foe.Health<=0)continue;
+     Vector3 d=foe.transform.position-at;if(Mathf.Abs(d.y)>3f)continue;d.y=0;
+     float dist=d.magnitude;
+     if(dist<4.5f+foe.Radius){
+      Vector3 dir=dist>.05f?d/dist:Vector3.forward;
+      if(byPlayer){foe.Hit(5.5f,0,true,dir,true);foe.PoiseHit(4f);foe.IgniteRelic();if(foe.Health>0&&!foe.Boss)foe.Launch(dir,7.2f,1.4f);}
+      else foe.HitByTrap(3.5f,0,false,dir);
      }
-    }
+    }}finally{g.ReturnEnemySnapshot(foes);}
    }
-   // Push player back if too close
-   if(g&&g.Player){
-    float pdist=Vector3.Distance(transform.position,g.Player.transform.position);
-    if(pdist<3.2f)g.Player.Damage(1,transform.position);
+   for(int i=All.Count-1;i>=0;i--){
+    var other=All[i];
+    if(other&&!other.exploded&&Vector3.Distance(other.transform.position,at)<=4.6f)other.TriggerDelayed(.12f);
+   }
+   for(int i=BreakableCrate.All.Count-1;i>=0;i--){
+    var c=BreakableCrate.All[i];
+    if(c&&Vector3.Distance(c.transform.position,at)<=4.2f)c.Break();
+   }
+   // Push player back only when triggered externally (trap detonation)
+   if(!byPlayer&&g&&g.Player){
+    float pdist=Vector3.Distance(at,g.Player.transform.position);
+    if(pdist<3.2f)g.Player.Damage(1,at);
    }
    Destroy(gameObject);
   }

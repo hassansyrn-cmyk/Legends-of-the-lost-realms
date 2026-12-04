@@ -48,13 +48,16 @@ namespace LostRealms {
 
   void HitFoes(Vector3 center, float radius, float dmg, Vector3 dir, bool guardBreak,int element) {
    var g = RealmGame.I; if (!g) return;
-   foreach (var e in g.Enemies.ToArray()) {
-    if (!e || e.Health <= 0) continue;
+   var foes = g.RentEnemySnapshot();
+   try { for (int i = 0; i < foes.Count; i++) {
+    var e = foes[i]; if (!e || e.Health <= 0) continue;
     Vector3 d = e.transform.position - center; d.y = 0;
     if (d.magnitude < radius + e.Radius) {
+     float prior=e.Health;
      e.Hit(dmg,element,element>=0,(dir+Vector3.up*.35f).normalized,guardBreak);
+     if(g.Player&&e.Health<prior)g.Player.NotifySpecialHit(e,prior-e.Health,guardBreak?1.5f:1.1f,true,"special");
     }
-   }
+   } } finally { g.ReturnEnemySnapshot(foes); }
    for (int i = BreakableCrate.All.Count - 1; i >= 0; i--) {
     var c = BreakableCrate.All[i]; if (!c) continue;
     Vector3 d = c.transform.position - center; d.y = 0;
@@ -110,13 +113,14 @@ namespace LostRealms {
    }
 
    Enemy target = null;
-   foreach (var enemy in g.Enemies.ToArray()) {
-    if (!enemy || enemy.Health <= 0 || hitEnemies.Contains(enemy)) continue;
+   var waveFoes = g.RentEnemySnapshot();
+   try { for (int i = 0; i < waveFoes.Count; i++) {
+    var enemy = waveFoes[i]; if (!enemy || enemy.Health <= 0 || hitEnemies.Contains(enemy)) continue;
     if (ProjectileSweep.Hits(from, to, enemy.transform.position + Vector3.up * 0.85f, enemy.Radius + 0.65f, out _)) {
      target = enemy;
      break;
     }
-   }
+   } } finally { g.ReturnEnemySnapshot(waveFoes); }
 
    if (target != null || blocked) {
     Vector3 detonatePos = target ? target.transform.position + Vector3.up * 0.85f : from + direction * bestDist;
@@ -139,17 +143,22 @@ namespace LostRealms {
    g.CameraRig.Shake = 0.28f;
 
    if (directTarget) {
+    float priorD=directTarget.Health;
     directTarget.Hit(damage * 1.35f, 0, false, direction);
+    if(g.Player&&directTarget.Health<priorD)g.Player.NotifySpecialHit(directTarget,priorD-directTarget.Health,1.2f,true,"special");
     hitEnemies.Add(directTarget);
    }
 
-   foreach (var e in g.Enemies.ToArray()) {
-    if (!e || e.Health <= 0 || e == directTarget) continue;
+   var blastFoes = g.RentEnemySnapshot();
+   try { for (int i = 0; i < blastFoes.Count; i++) {
+    var e = blastFoes[i]; if (!e || e.Health <= 0 || e == directTarget) continue;
     float d = Vector3.Distance(e.transform.position + Vector3.up * 0.85f, pos);
     if (d < 3.2f) {
+     float priorB=e.Health;
      e.Hit(damage * 0.75f, 0, true, (e.transform.position - pos).normalized);
+     if(g.Player&&e.Health<priorB)g.Player.NotifySpecialHit(e,priorB-e.Health,.9f,true,"special");
     }
-   }
+   } } finally { g.ReturnEnemySnapshot(blastFoes); }
    for (int i = BreakableCrate.All.Count - 1; i >= 0; i--) {
     var c = BreakableCrate.All[i]; if (!c) continue;
     if (Vector3.Distance(c.transform.position, pos) < 3.5f) c.Break();
@@ -159,6 +168,9 @@ namespace LostRealms {
  }
 
  public sealed class GaleVortex : MonoBehaviour {
+  static Material trailSharedMat;
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetVortexMat(){trailSharedMat=null;}
   Vector3 direction;
   float damage, distance, maxDistance = 14f;
   float tickTimer;
@@ -178,9 +190,11 @@ namespace LostRealms {
    Vfx.Attach("ga_vfx_Heal_01", go.transform, Vector3.zero, Vector3.one * 0.45f);
 
    var trail = go.AddComponent<TrailRenderer>();
-   var mat = new Material(Shader.Find("Sprites/Default"));
-   mat.color = new Color(0.25f, 0.95f, 0.65f, 0.8f);
-   trail.material = mat;
+   if (!trailSharedMat) {
+    trailSharedMat = new Material(Shader.Find("Sprites/Default")) { name = "GaleVortexTrail" };
+    trailSharedMat.color = new Color(0.25f, 0.95f, 0.65f, 0.8f);
+   }
+   trail.sharedMaterial = trailSharedMat;
    trail.time = 0.25f;
    trail.startWidth = 0.5f;
    trail.endWidth = 0.05f;
@@ -211,8 +225,9 @@ namespace LostRealms {
    bool canTick = tickTimer >= 0.16f;
    if (canTick) tickTimer = 0f;
 
-   foreach (var enemy in g.Enemies.ToArray()) {
-    if (!enemy || enemy.Health <= 0) continue;
+   var vortexFoes = g.RentEnemySnapshot();
+   try { for (int i = 0; i < vortexFoes.Count; i++) {
+    var enemy = vortexFoes[i]; if (!enemy || enemy.Health <= 0) continue;
     Vector3 enemyCenter = enemy.transform.position + Vector3.up * 0.85f;
     Vector3 toVortex = transform.position - enemyCenter;
     float dist = toVortex.magnitude;
@@ -226,13 +241,15 @@ namespace LostRealms {
       hitCounts.TryGetValue(enemy, out int hits);
       if (hits < 4) {
        hitCounts[enemy] = hits + 1;
+       float priorV=enemy.Health;
        enemy.Hit(damage * 0.48f, 2, false, direction);
+       if(g.Player&&enemy.Health<priorV)g.Player.NotifySpecialHit(enemy,priorV-enemy.Health,.8f,true,"special");
        Vfx.Play("mayker_Slash Eletric VFX", enemyCenter, Quaternion.LookRotation(direction), 0.4f);
        g.Sound("sword_slash");
       }
      }
     }
-   }
+   } } finally { g.ReturnEnemySnapshot(vortexFoes); }
 
    for (int i = BreakableCrate.All.Count - 1; i >= 0; i--) {
     var c = BreakableCrate.All[i]; if (!c) continue;

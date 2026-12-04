@@ -10,14 +10,27 @@ namespace LostRealms {
    // dogpiling. Bosses and ranged kinds are exempt and always attack.
    public bool HoldsToken;static readonly System.Collections.Generic.List<Enemy> TokenHolders=new System.Collections.Generic.List<Enemy>();
    const int MaxMeleeTokens=2;
-   static int FreeTokens{get{TokenHolders.RemoveAll(e=>!e||e.Health<=0);return MaxMeleeTokens-TokenHolders.Count;}}
+   static int FreeTokens{get{TokenHolders.RemoveAll(e=>!e||e.Health<=0);return EndgameSystem.MaxMeleeTokens(RealmGame.I?RealmGame.I.Save:null)-TokenHolders.Count;}}
    bool TryAcquireToken(){
     if(HoldsToken)return true;
     if(FreeTokens<=0)return false;
     TokenHolders.Add(this);HoldsToken=true;return true;
    }
    void ReleaseToken(){if(!HoldsToken)return;HoldsToken=false;TokenHolders.Remove(this);}
-   Renderer[] skin;Material bodyMat;float flashUntil;Color flashColor;
+   Renderer[] skin;MaterialPropertyBlock bodyBlock;bool glowActive;float flashUntil;Color flashColor;
+   static readonly System.Collections.Generic.Dictionary<Material,Material> emissiveShared=new System.Collections.Generic.Dictionary<Material,Material>();
+   static readonly int EmissionColorId=Shader.PropertyToID("_EmissionColor");
+   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+   static void ResetEnemyStatics(){emissiveShared.Clear();TokenHolders.Clear();}
+   static Material EmissiveShared(Material source){
+    if(!source)return null;
+    if(emissiveShared.TryGetValue(source,out var shared)&&shared)return shared;
+    shared=new Material(source){name=source.name+" (EnemyEmissive)"};
+    shared.EnableKeyword("_EMISSION");
+    shared.SetColor(EmissionColorId,Color.black);
+    emissiveShared[source]=shared;
+    return shared;
+   }
   // Per-kind tuning so each enemy family reads and plays differently:
   // goblins dart in, demons pressure, frost runners slip wide, the elemental
   // and caster are slower but hit harder / shoot from range.
@@ -28,7 +41,8 @@ namespace LostRealms {
    // player's current element deals bonus damage and triggers that reaction.
     static readonly int[] Weakness={2,1,0,0,1,0,2,2,0,1,0,2,0,1,0,1,0,1,1,0,2,2,0,1,1,1,1,0,2,2,0,1};
    public static int WeaknessOf(int kind)=>Weakness[Mathf.Clamp(kind,0,Codex.Kinds-1)];
-   public int WeakElement=>Weakness[Mathf.Clamp(Kind,0,Codex.Kinds-1)];
+   public int? OverrideWeakElement;
+   public int WeakElement=>OverrideWeakElement??Weakness[Mathf.Clamp(Kind,0,Codex.Kinds-1)];
   // Winged families use the same grounded collision body as other enemies.
   // Elite affixes (non-boss, stage>=3): 1 Shielded, 2 Burning, 4 Swift, 8 Vampiric, 16 Armored.
   public int Affix;float shield;float speedMul=1f;float comboNext;int comboLeft;bool Ranged=>Kind==7||Kind==13||Kind==17;
@@ -37,8 +51,26 @@ namespace LostRealms {
    public bool Telegraphing=>state==State.Windup;public bool Striking=>state==State.Attack;
    // Notice beat (open world NoticeBeat): the spotter startles back and calls "!" so the player reads who saw them.
    public static int Startles{get;private set;}
-   void Startle(){Startles++;var col=GetComponent<CapsuleCollider>();DamageTip.Show(transform.position+Vector3.up*((col?col.height:1.8f)+.35f),"!",new Color(1f,.55f,.2f));var f=Visual?Visual.GetComponent<EnemyFlinch>():null;if(f)f.Startle();}
-  public void Configure(int kind,bool boss,Vector3 anchor,Vector2 island){Kind=kind;Boss=boss;center=anchor;area=island;baseY=transform.position.y;Radius=boss?1.1f:kind>=14?.7f:.5f;MaxHealth=(boss?80+RealmGame.I.Realm*45:3+RealmGame.I.Level*.3f)*(kind==14?2.7f:kind==24?2f:kind==23?1.35f:1f);if(kind==31)MaxHealth=180f;Health=MaxHealth;
+   public static float ComputeMaxHealth(int kind,bool boss,int level,int realm){
+    float hp;
+    if(boss){
+     if(kind==31)hp=340f;
+     else if(kind==28)hp=285f;
+     else if(kind==21)hp=245f;
+     else if(kind==10)hp=195f;
+     else if(kind==9)hp=145f;
+     else if(kind==8)hp=95f;
+     else hp=95f+realm*50f;
+    }else{
+     float b=level<=5?3.5f+level*.45f:level<=15?5.75f+(level-5)*1.15f:17.25f+(level-15)*1.95f;
+     float mult=kind==14?2.5f:kind==24?1.9f:kind==23?1.35f:1f;
+     hp=b*mult;
+    }
+    return hp*EndgameSystem.EnemyHealthMult(RealmGame.I?RealmGame.I.Save:null);
+   }
+   public void ApplyBossMechanicDamage(float amount){if(Health<=0f)return;ApplyDamage(Mathf.Max(0f,amount));}
+   void Startle(){Startles++;var col=GetComponent<CapsuleCollider>();DamageTip.Show(transform.position+Vector3.up*((col?col.height:1.8f)+.35f),"!",new Color(1f,.55f,.2f));ShowAffixBanner();var f=Visual?Visual.GetComponent<EnemyFlinch>():null;if(f)f.Startle();}
+  public void Configure(int kind,bool boss,Vector3 anchor,Vector2 island){Kind=kind;Boss=boss;center=anchor;area=island;baseY=transform.position.y;Radius=boss?1.1f:kind>=14?.7f:.5f;int lvl=RealmGame.I?RealmGame.I.Level:1,rlm=RealmGame.I?RealmGame.I.Realm:0;MaxHealth=ComputeMaxHealth(kind,boss,lvl,rlm);Health=MaxHealth;
    if(boss)bossAddAt=RealmGame.I.Elapsed+11f;
     string[] roles={"Goblin","Demon","Goblin","Frost","Demon","Goblin","Elemental","Caster","Heartwood","Sunscar","Whiteout","Flyer","Bomber","Summoner","Elite","Skeleton","BriarGoblin","EmberDemon","Spider","Footman","DogKnight","DogKnight","IronGoblin","AshDemon","StoneBrute","Sunscar","StormStalker","StormScribe","TempestRegent","AstralSentinel","StarOracle","FractureKeeper"};string role=roles[Mathf.Clamp(kind,0,Codex.Kinds-1)];DisplayName=boss?new[]{"HEARTWOOD COLOSSUS","LAVA GOLEM","WHITEOUT GUARDIAN","EMBERFALL WARDEN","TEMPEST REGENT","FRACTURE KEEPER"}[RealmGame.I.Realm]:role;
    if(boss&&kind==9)role="StoneBrute";
@@ -48,12 +80,18 @@ namespace LostRealms {
    if(IsLavaBoss)LavaBossWeapon.Attach(Visual);
    ExpansionEnemyAccessories.Attach(Visual,kind);
     skin=Visual?Visual.GetComponentsInChildren<Renderer>(true):null;
-    if(skin!=null&&skin.Length>0)bodyMat=skin[0].material;
+    if(skin!=null&&skin.Length>0){
+     var shared=EmissiveShared(skin[0].sharedMaterial);
+     if(shared)skin[0].sharedMaterial=shared;
+     bodyBlock=new MaterialPropertyBlock();
+    }
     gameObject.AddComponent<EnemyAura>().Setup(Weakness[Mathf.Clamp(kind,0,Codex.Kinds-1)],boss);
-    if(!boss&&RealmGame.I!=null&&RealmGame.I.Level>=3){
+    ContactShadow.Attach(gameObject,boss?2.6f:1.05f);
+    if(!boss&&gameObject.name!="Training Golem"&&RealmGame.I!=null&&RealmGame.I.Level>=3){
      float chance=Mathf.Clamp01((RealmGame.I.Level-2)*.06f);
      if(Random.value<chance){
       int pick=Random.Range(0,5);Affix=pick==0?1:pick==1?2:pick==2?4:pick==3?8:16;
+      if(Random.value<EndgameSystem.DualAffixChance(RealmGame.I.Save,RealmGame.I.Level)){int p2=(pick+Random.Range(1,5))%5;Affix|=p2==0?1:p2==1?2:p2==2?4:p2==3?8:16;}
       if((Affix&1)!=0)shield=MaxHealth*.35f;
       if((Affix&4)!=0)speedMul=1.28f;
       Color ac=Affix==1?new Color(.4f,.9f,1f):Affix==2?new Color(1,.5f,.15f):Affix==4?new Color(1,.9f,.3f):Affix==8?new Color(.75f,.4f,1f):new Color(.9f,.9f,.95f);
@@ -81,9 +119,11 @@ namespace LostRealms {
    if(state==State.Dead)return;
    TickCombatV2(dt);
    if(falling){CancelNamedSignature();return;}
-   if(!(Kind==31&&AstralWard)&&RealmGame.I.Elapsed<burnUntil&&RealmGame.I.Elapsed>=burnTick){burnTick=RealmGame.I.Elapsed+.7f;ApplyDamage(.5f);if(Health<=0)return;}
+   TickBomberKnockbackCollision();
+   TickWingedHover();
+   if(!(Kind==31&&AstralWard)&&RealmGame.I.Elapsed<burnUntil&&RealmGame.I.Elapsed>=burnTick){burnTick=RealmGame.I.Elapsed+(BuildProgression.Has(RealmGame.I.Save,12)?.45f:.7f);ApplyDamage(.5f);if(Health<=0)return;}
    if(RealmGame.I.Elapsed<freezeUntil){if(Boss||!PoiseSystem)Visual.Play("idle");return;} // V2: non-bosses freeze solid mid-pose
-   if(bodyMat!=null&&RealmGame.I.Elapsed>=flashUntil)bodyMat.SetColor("_EmissionColor",Color.black);
+   if(glowActive&&RealmGame.I.Elapsed>=flashUntil)ClearGlow();
    if(Boss){int next=Health<MaxHealth*.33f?3:Health<MaxHealth*.67f?2:1;if(next>phase){phase=next;game.Tell(DisplayName+" / PHASE "+phase);Vfx.Play("ga_vfx_Shockwave_01",transform.position+Vector3.up*1.5f,Quaternion.identity,1.7f);game.Sound("boss_roar_"+Kind,RealmAudio.BossPitch(Kind));}}
     if(Boss&&Kind!=28&&Kind!=31&&phase>=2&&RealmGame.I.Elapsed>=bossAddAt){bossAddAt=RealmGame.I.Elapsed+(15f-RealmGame.I.Realm*2f);SummonHeralds();}
    // Pose override (victory/gethit/dizzy): the AI pauses while the pose plays,
@@ -93,6 +133,7 @@ namespace LostRealms {
    if(Kind==30){UpdateStarOracle(dt);return;}
    if(Kind==28){UpdateStormGuardian(dt);return;}
    if(Kind==27){UpdateStormScribe(dt);return;}
+   if(IsWhiteoutBoss){UpdateWhiteoutBoss(dt);return;}
    if(IsDesertLavaGuardian){UpdateDesertGuardian(dt);return;}
    if(IsGolemBoss){UpdateGolemBoss(dt);return;}
    if(IsLavaBoss){UpdateLavaBoss(dt);return;}
@@ -101,12 +142,12 @@ namespace LostRealms {
    switch(state){
     case State.Patrol:
      Visual.Play("walk");if(timer<=0){float x=Mathf.Sin(RealmGame.I.Elapsed*.7f)*area.x*.24f,z=Mathf.Cos(RealmGame.I.Elapsed*.5f)*area.y*.22f;target=center+new Vector3(x,.03f,z);timer=2;}
-      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning"+VoiceFamily(Kind),Boss?RealmAudio.BossPitch(Kind):1f);if(!Boss)Startle();
+      MoveTo(target,.7f,dt);if(distance<(Boss?17:NoticeRange[Mathf.Clamp(Kind,0,Codex.Kinds-1)])&&sameHeight){state=State.Notice;timer=.4f;bomberTick1=bomberTick2=false;game.Sound(Boss?("boss_roar_"+Kind):"enemy_warning"+VoiceFamily(Kind),Boss?RealmAudio.BossPitch(Kind):1f);if(!Boss)Startle();
        // Aggro sharing: nearby patrolling kin join the fight.
        foreach(var other in game.Enemies){if(!other||other==this||other.Boss||other.Health<=0)continue;if(other.state==State.Patrol&&Vector3.Distance(other.transform.position,transform.position)<8f){other.state=State.Notice;other.timer=.55f;}}}break;
     case State.Notice:
       Face(game.Player.transform.position,dt);
-      float chase=Boss?1.8f+RealmGame.I.Realm*.15f+phase*.2f:ChaseSpeed[Mathf.Clamp(Kind,0,Codex.Kinds-1)]*speedMul;
+      float chase=(Boss?1.8f+RealmGame.I.Realm*.15f+phase*.2f:ChaseSpeed[Mathf.Clamp(Kind,0,Codex.Kinds-1)]*speedMul)*EndgameSystem.EnemySpeedMult(game.Save,Boss);
       // Token gate: only token-holding melee enemies close in and swing.
       bool tokened=Boss||Ranged||TryAcquireToken();
       bool advancing=Ranged?(distance<3.4f||distance>3.6f):!tokened||distance>(Boss?4:2.1f);
@@ -116,6 +157,10 @@ namespace LostRealms {
        // Ranged families keep their distance instead of closing in.
        if(distance<3.4f){Vector3 away=transform.position-game.Player.transform.position;away.y=0;if(away.sqrMagnitude<.01f)away=-transform.forward;MoveBodyTo(Clamp(transform.position+away.normalized*2f),chase,dt);}
        else if(distance>3.6f)MoveTo(game.Player.transform.position,chase,dt);
+      }else if(TryBulwarkScreenGoal(game.Player.transform.position,out Vector3 screenGoal)){
+       MoveTo(screenGoal,chase*.92f,dt);
+      }else if(TryFlankGoal(game.Player,out Vector3 flankGoal,out float flankMult)){
+       MoveTo(flankGoal,chase*flankMult,dt);
       }else if(!tokened){
        // No token: hold a ~3.1m ring around the player and strafe tangentially
        // so the squad circles and flanks instead of dogpiling.
@@ -126,13 +171,14 @@ namespace LostRealms {
       }else if(distance>(Boss?4:2.1f))MoveTo(game.Player.transform.position,chase,dt);
       bool sameH=Mathf.Abs(transform.position.y-game.Player.transform.position.y)<2.5f;
       float maxAtkDist=Boss?6.0f:(Kind==7||Kind==13)?6.0f:2.4f;
-      if(tokened&&timer<=0&&sameH&&distance<maxAtkDist){float realmTelegraph=Mathf.Max(0.50f,0.72f-game.Realm*0.06f);state=State.Windup;timer=Boss?(1.05f-.1f*phase-game.Realm*0.04f):(Kind==13?Mathf.Max(0.65f,0.90f-game.Realm*0.07f):realmTelegraph);target=game.Player.transform.position;target.y=baseY;attackOrigin=transform.position;attackCount++;
+      if(tokened&&timer<=0&&sameH&&distance<maxAtkDist){float realmTelegraph=Kind==12?.85f:Mathf.Max(0.50f,0.72f-game.Realm*0.06f);state=State.Windup;timer=(Boss?(1.05f-.1f*phase-game.Realm*0.04f):(Kind==13?Mathf.Max(0.65f,0.90f-game.Realm*0.07f):realmTelegraph))*EndgameSystem.EnemyTelegraphMult(game.Save,Boss);bomberTick1=bomberTick2=false;target=game.Player.transform.position;target.y=baseY;attackOrigin=transform.position;attackCount++;
       Vector3 hitCenter=Boss?target:transform.position+transform.forward*1.2f;float hitRadius=Boss?2.2f+.3f*phase:1.15f;
-      if(Vector3.Distance(hitCenter,game.Player.transform.position)<=hitRadius+0.8f) warning=CombatTelegraph.Create(hitCenter,hitRadius,timer,game.World.transform);
+      if(Vector3.Distance(hitCenter,game.Player.transform.position)<=hitRadius+0.8f) warning=CombatTelegraph.Create(hitCenter,hitRadius,timer,game.SceneRoot);
       Visual.PlayTimed("attack",timer+(Boss?.45f:.25f));}
      if(distance>22){ReleaseToken();state=State.Patrol;timer=0;}break;
     case State.Windup:
      if(!Boss&&distance<4.2f&&game.Level<=3)game.TriggerTip(1,"Enemy strike incoming! Press L / PARRY to deflect & stun!",4.5f);
+     TickBomberWindup();
      Visual.Play("attack");Glow(new Color(1,.2f,.13f),.51f);if(timer<=0){ClearGlow();if(warning)Destroy(warning);state=State.Attack;timer=Boss?.45f:.25f;CommitAttack();}break;
     case State.Attack:
      if(timer<=0){ReleaseToken();state=State.Recover;timer=Boss?1.65f-.18f*phase:Kind==13?2.4f:1.1f;}break;
@@ -153,9 +199,13 @@ namespace LostRealms {
     else if(attack==1){if(phase==3){RealmGame.I.Tell(RealmGame.I.Realm==0?"THORN WHEEL":RealmGame.I.Realm==1?"CINDER NOVA":RealmGame.I.Realm==2?"TEMPEST BURST":"EMBERFALL FLOOD",1.5f);int bolts=10+RealmGame.I.Realm;for(int i=0;i<bolts;i++){float angle=i*360f/bolts;EnemyBolt.Create(transform.position+Vector3.up*1.5f,Quaternion.Euler(0,angle,0)*Vector3.forward,6f,2,true);}}else{for(int i=0;i<phase+1;i++){float angle=(i-phase*.5f)*13;Vector3 dir=Quaternion.Euler(0,angle,0)*(target-transform.position).normalized;EnemyBolt.Create(transform.position+Vector3.up*1.2f,dir,5.5f,2,true);}}}
     else{Vector3 direction=(target-transform.position).normalized;Vector3 destination=Clamp(transform.position+direction*5);StrikeZone.Create(destination,2,2,.25f);MoveBodyTo(destination,20f,Time.deltaTime);}
    }
-   else if(Kind==12){StrikeZone.Create(transform.position,2.7f,2,.05f);KenneyPuff.Burst(transform.position+Vector3.up*.6f,new Color(1f,.45f,.15f),18,1.4f);ApplyDamage(Health);}
+   else if(Kind==12){BomberDetonate(false);ApplyDamage(Health);}
    else if(Kind==13){int alive=0;foreach(var e in g.Enemies)if(e&&!e.Boss&&e.Health>0)alive++;if(alive<16){var minion=new GameObject("Summoned minion");minion.transform.SetParent(transform.parent);minion.transform.position=transform.position+transform.forward*1.6f;minion.AddComponent<Enemy>().Configure(RealmGame.I.Level>=7?16:0,false,center,area);Vfx.Play("ga_vfx_Implosion_01",transform.position+Vector3.up*.8f,Quaternion.identity,.9f);}}
-   else if(Kind==17)EnemyBolt.Create(transform.position+Vector3.up*1.1f,(g.Player.transform.position+Vector3.up*.8f-transform.position-Vector3.up*1.1f).normalized,6.5f,2,false,17);
+   else if(Kind==17){
+    Vector3 toP=(g.Player.transform.position+Vector3.up*.8f-transform.position-Vector3.up*1.1f).normalized;
+    if(attackCount%3==0){for(int s=-1;s<=1;s++)EnemyBolt.Create(transform.position+Vector3.up*1.25f,Quaternion.Euler(0,s*12f,0)*toP,6.8f,2,false,17);}
+    else EnemyBolt.Create(transform.position+Vector3.up*1.1f,toP,6.5f,2,false,17);
+   }
     else if(Kind==7||Kind==1)EnemyBolt.Create(transform.position+Vector3.up*.9f,(g.Player.transform.position+Vector3.up*.8f-transform.position-Vector3.up*.9f).normalized,6,1);
    else{int dmg=MeleeDamage[Mathf.Clamp(Kind,0,Codex.Kinds-1)];if((Affix&2)!=0)dmg+=1;Vector3 d=g.Player.transform.position-transform.position;if(d.magnitude<3&&Vector3.Dot(transform.forward,d.normalized)>.05f){if(g.Player.Damage(dmg,transform.position)){DamageTip.Show(g.Player.transform.position+Vector3.up*1.7f,"-"+dmg,new Color(1,.3f,.24f));if((Affix&8)!=0){Health=Mathf.Min(MaxHealth,Health+.8f);}}}if(Kind==14){comboLeft=2;comboNext=RealmGame.I.Elapsed+.34f;}}
    }
@@ -211,7 +261,7 @@ namespace LostRealms {
     if(Kind==31&&AstralWard){DamageTip.Show(transform.position+Vector3.up*2,"WARD — MATCH THE FOCUS",new Color(.7f,.5f,1));return;}
     RealmGame.I?.ComboHit();
     bool wasBurning=Burning,wasFrozen=Frozen,trueElemental=elemental; // statuses before this blow (elemental reactions)
-    bool weak=power>=0&&power<3&&Weakness[Mathf.Clamp(Kind,0,Codex.Kinds-1)]==power;
+    bool weak=power>=0&&power<3&&WeakElement==power;
     if(weak)elemental=true;
     lastHitElement=elemental&&power>=0&&power<3?power:-1;
     // guardBreak: heavy weapons (greataxes/hammers) smash through the kind-5
@@ -222,8 +272,16 @@ namespace LostRealms {
      return;
     }
      if(elemental){
-      if(power==0){burnUntil=RealmGame.I.Elapsed+3;burnTick=RealmGame.I.Elapsed+.7f;}
-      if(power==1){CancelNamedSignature();freezeUntil=RealmGame.I.Elapsed+(Boss?.6f:2.2f);if(IsLavaBoss)Stun(.6f);if(warning){var countdown=warning.GetComponent<CombatTelegraph>();if(countdown)countdown.HoldUntil(freezeUntil);}}
+      if(power==0){burnUntil=RealmGame.I.Elapsed+3;burnTick=RealmGame.I.Elapsed+(BuildProgression.Has(RealmGame.I.Save,12)?.45f:.7f);}
+      if(power==1){
+       CancelNamedSignature();
+       float fDur=Boss?.6f:2.2f;
+       if(BuildProgression.Has(RealmGame.I.Save,13))fDur*=1.25f;
+       if(BuildProgression.HasSet2(RealmGame.I.Save,1))fDur+=.8f;
+       freezeUntil=RealmGame.I.Elapsed+fDur;
+       if(IsLavaBoss)Stun(.6f);
+       if(warning){var countdown=warning.GetComponent<CombatTelegraph>();if(countdown)countdown.HoldUntil(freezeUntil);}
+      }
       if(power==2){
        Vector3 away=(transform.position-RealmGame.I.Player.transform.position).normalized;
        // V2 gale: an updraft that lifts light foes into a juggle instead of a long shove toward the edge.
@@ -237,9 +295,12 @@ namespace LostRealms {
      PushBack(k,Boss?.4f:1.2f,.18f);
 
     float real=damage*(Boss&&state==State.Recover?1.35f:1)*(weak?1.5f:1);
+    if(Boss&&BossArenaMechanics.HasActiveRootTether(this))real*=.68f;
     if(elemental)ElementalReaction(power,wasBurning,wasFrozen,ref real);
-    if(freezeUntil>RealmGame.I.Elapsed&&(power==1||damage>=2.4f)){
-     freezeUntil=0;real*=1.5f;
+    if(wasFrozen&&freezeUntil>RealmGame.I.Elapsed&&(power==1||damage>=2.4f)){
+     freezeUntil=0;
+     float shatterMult=1.5f*(BuildProgression.Has(RealmGame.I.Save,9)?1.12f:1f)*(BuildProgression.HasSet2(RealmGame.I.Save,1)?1.25f:1f);
+     real*=shatterMult;
      Vfx.Play("ga_vfx_Impact_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.2f);KenneyPuff.Burst(transform.position+Vector3.up*(Boss?1.8f:.9f),new Color(.7f,.92f,1f),14,1f); // ga_vfx_Nova_01 is not in the project
      DamageTip.Show(transform.position+Vector3.up*(Boss?2.5f:1.5f),"ICE SHATTER!",new Color(.35f,.92f,1f));
      RealmGame.I.Sound("impact");
@@ -269,26 +330,54 @@ namespace LostRealms {
    if(Visual&&!Visual.UsesFallback){var flinch=Visual.GetComponent<EnemyFlinch>();if(flinch)flinch.Hit(k,real,Boss);}
    CombatFeel.OnEnemyHit(this,real,weak,guardBreak,k);
   }
-  void Glow(Color color,float duration){flashColor=color;flashUntil=RealmGame.I.Elapsed+duration;if(bodyMat){bodyMat.EnableKeyword("_EMISSION");bodyMat.SetColor("_EmissionColor",color*1.6f);}}
-  void ClearGlow(){if(bodyMat)bodyMat.SetColor("_EmissionColor",Color.black);}
+  void Glow(Color color,float duration){
+   flashColor=color;flashUntil=RealmGame.I.Elapsed+duration;glowActive=true;
+   if(skin!=null&&skin.Length>0&&skin[0]&&bodyBlock!=null){
+    skin[0].GetPropertyBlock(bodyBlock);
+    bodyBlock.SetColor(EmissionColorId,color*1.6f);
+    skin[0].SetPropertyBlock(bodyBlock);
+   }
+  }
+  void ClearGlow(){
+   if(!glowActive)return;glowActive=false;
+   if(skin!=null&&skin.Length>0&&skin[0]&&bodyBlock!=null){
+    skin[0].GetPropertyBlock(bodyBlock);
+    bodyBlock.SetColor(EmissionColorId,Color.black);
+    skin[0].SetPropertyBlock(bodyBlock);
+   }
+  }
   void ApplyDamage(float amount){
    Health=Mathf.Max(0,Health-amount);
    if(Health<=0){
     CancelNamedSignature();state=State.Dead;comboLeft=0;ReleaseToken();if(IsLavaBoss)Visual.transform.localPosition=Vector3.zero;if(RealmGame.I.Trial)RealmGame.I.Trial.EnemyDefeated();ClearGlow();if(warning)Destroy(warning);Visual.Restart("death");
      var collider=GetComponent<Collider>();if(collider)collider.enabled=false;
-     RealmGame.I.Coins+=Boss?20:3;RealmGame.I.Kills++;RealmGame.I.Sound(Boss?"enemy_defeat":DefeatVoice(Kind));
+     RealmGame.I.Coins+=Mathf.RoundToInt((Boss?20:3)*CombatStyle.GoldBonusMultiplier);RealmGame.I.Kills++;RealmGame.I.Sound(Boss?"enemy_defeat":DefeatVoice(Kind));
+     if(RealmGame.I.Save!=null){
+      if(Boss){
+       RealmGame.I.Save.realmShards+=6;
+       RealmGame.I.Save.sovereignEssence+=10;
+       int trophyIdx=Mathf.Clamp(RealmGame.I.Realm,0,ChestSystem.BossTrophyWeapons.Length-1);
+       ChestSystem.GrantCuratedWeapon(RealmGame.I,ChestSystem.BossTrophyWeapons[trophyIdx],"Guardian Trophy");
+       BuildProgression.OnBossDefeated(RealmGame.I,Kind,RealmGame.I.Realm);
+      }else if(Kind==14||Affix!=0){
+       RealmGame.I.Save.realmShards+=Kind==14?2:1;
+      }
+     }
      CombatFeel.OnEnemyKilled(this);
+     FracturedRift.OnEnemyKilled(RealmGame.I.Player);
      if(RealmGame.I.Player)RealmGame.I.Player.AddBurst(Boss?30f:6f);
      if(Visual)Visual.Freeze=false;
      CombatVfx.OnKill(this);
     if(RealmGame.I.Elapsed<burnUntil){
      Vfx.Play("ga_vfx_Explosion_01",transform.position+Vector3.up*(Boss?1.8f:.9f),Quaternion.identity,1.15f);
      DamageTip.Show(transform.position+Vector3.up*1.6f,"CONFLAGRATION!",new Color(1f,.55f,.15f));
-     foreach(var foe in RealmGame.I.Enemies.ToArray()){
+     var burnFoes=RealmGame.I.RentEnemySnapshot();
+     try{for(int bi=0;bi<burnFoes.Count;bi++){
+      var foe=burnFoes[bi];
       if(foe&&foe!=this&&foe.Health>0&&Vector3.Distance(transform.position,foe.transform.position)<4.2f){
        foe.Hit(2.5f,0,true,(foe.transform.position-transform.position).normalized);
       }
-     }
+     }}finally{RealmGame.I.ReturnEnemySnapshot(burnFoes);}
      for(int i=BreakableCrate.All.Count-1;i>=0;i--){
       var c=BreakableCrate.All[i];if(!c)continue;
       if(Vector3.Distance(transform.position,c.transform.position)<4.5f)c.Break();
@@ -316,9 +405,26 @@ namespace LostRealms {
   void OnDestroy(){CancelNamedSignature();ReleaseToken();if(RealmGame.I)RealmGame.I.Enemies.Remove(this);}
  }
   public class EnemyBolt:MonoBehaviour {
+   public static readonly System.Collections.Generic.List<EnemyBolt> Active=new System.Collections.Generic.List<EnemyBolt>();
+   void OnEnable(){if(!Active.Contains(this))Active.Add(this);}
+   void OnDisable(){Active.Remove(this);}
    Vector3 direction;float speed,life=5;int damage;Transform core,flare;Color tint;
+   public bool Reflected{get;private set;}
+   public void Deflect(Hero hero){
+    if(Reflected)return;
+    Reflected=true;
+    var g=RealmGame.I;Enemy best=null;float bestDist=32f;
+    if(g){foreach(var e in g.Enemies){if(!e||e.Health<=0||!e.gameObject.activeInHierarchy)continue;float d=Vector3.Distance(transform.position,e.transform.position);if(e.Boss&&d<34f){best=e;break;}if(d<bestDist){bestDist=d;best=e;}}}
+    if(best){Vector3 to=(best.transform.position+Vector3.up*(best.Boss?1.5f:.9f)-transform.position);direction=to.sqrMagnitude>.001f?to.normalized:-direction;}
+    else direction=hero?hero.transform.forward:-direction;
+    speed=Mathf.Max(speed*1.6f,16f);life=3.5f;
+    tint=new Color(.4f,.95f,1f);
+    HitSpark.Burst(transform.position,-direction,Color.white,10);
+   }
    static Mesh shardMesh,quadMesh;
    static readonly System.Collections.Generic.Dictionary<string,Material> boltMats=new System.Collections.Generic.Dictionary<string,Material>();
+   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+   static void ResetBoltStatics(){Active.Clear();boltMats.Clear();}
    static Mesh Shard(){
     if(shardMesh)return shardMesh;
     var m=new Mesh{name="Bolt shard"};
@@ -344,7 +450,8 @@ namespace LostRealms {
    // shard, anything else = the standard ember bolt. Missing sprite textures
    // degrade gracefully to a bare glowing shard.
    public static void Create(Vector3 p,Vector3 dir,float speed,int damage,bool boss=false,int kind=1){
-    var go=new GameObject(boss?"Boss spell":"Enemy spell");go.transform.SetParent(RealmGame.I.World.transform,false);go.transform.position=p;
+    var g=RealmGame.I;if(!g||!g.SceneRoot)return;
+    var go=new GameObject(boss?"Boss spell":"Enemy spell");go.transform.SetParent(g.SceneRoot,false);go.transform.position=p;
     Color color=kind==17?new Color(1,.14f,.28f):boss?new Color(.66f,.32f,1f):new Color(1,.38f,.12f);
     float s=(boss?1.7f:1f)*(kind==17?1.2f:1f);
     var bolt=go.AddComponent<EnemyBolt>();bolt.direction=dir;bolt.speed=speed;bolt.damage=damage;bolt.tint=color;
@@ -376,13 +483,35 @@ namespace LostRealms {
     var g=RealmGame.I;if(g.Screen!=GameScreen.Playing)return;float step=speed*Time.deltaTime;
     if(core)core.Rotate(320*Time.deltaTime,410*Time.deltaTime,0);
     if(flare&&Camera.main)flare.rotation=Camera.main.transform.rotation;
+    if(Reflected){
+     var snap=g.RentEnemySnapshot();
+     try{for(int ri=0;ri<snap.Count;ri++){
+      var e=snap[ri];if(!e||e.Health<=0)continue;
+      if(Vector3.Distance(transform.position,e.transform.position+Vector3.up*(e.Boss?1.4f:.85f))<e.Radius+.75f){
+       float reflDmg=e.Boss?Mathf.Max(14f,e.MaxHealth*.12f):Mathf.Max(6f,damage*3.5f);
+       e.Hit(reflDmg,e.Boss?-1:(g.Player?g.Player.Power:-1),false,direction,true);
+       e.PoiseHit(e.Boss?9f:99f);
+       if(e.Boss){e.Stun(1.4f);DamageTip.Show(e.transform.position+Vector3.up*2.7f,"VOLLEY REFLECTED!",new Color(1f,.92f,.35f));}
+       BurstFX();Destroy(gameObject);return;
+      }
+     }}finally{g.ReturnEnemySnapshot(snap);}
+     transform.position+=direction*step;life-=Time.deltaTime;
+     if(life<=0)Destroy(gameObject);
+     return;
+    }
     if(Physics.Raycast(transform.position,direction,out var hit,step,~0,QueryTriggerInteraction.Ignore)){
-      if(hit.collider.GetComponent<Hero>()){if(g.Player.Damage(damage,transform.position))DamageTip.Show(g.Player.transform.position+Vector3.up*1.7f,"-"+damage,new Color(1,.3f,.2f));}
+      if(hit.collider.GetComponent<Hero>()){
+       bool hitDealt=g.Player.Damage(damage,transform.position);
+       if(Reflected)return;
+       if(hitDealt)DamageTip.Show(g.Player.transform.position+Vector3.up*1.7f,"-"+damage,new Color(1,.3f,.2f));
+      }
      BurstFX();Destroy(gameObject);return;
     }
     transform.position+=direction*step;life-=Time.deltaTime;
      if(Vector3.Distance(transform.position,g.Player.transform.position+Vector3.up*.8f)<.7f){
-      if(g.Player.Damage(damage,transform.position))DamageTip.Show(g.Player.transform.position+Vector3.up*1.7f,"-"+damage,new Color(1,.3f,.2f));
+      bool hitDealt=g.Player.Damage(damage,transform.position);
+      if(Reflected)return;
+      if(hitDealt)DamageTip.Show(g.Player.transform.position+Vector3.up*1.7f,"-"+damage,new Color(1,.3f,.2f));
      BurstFX();Destroy(gameObject);
     }else if(life<=0)Destroy(gameObject);
    }
@@ -394,7 +523,8 @@ namespace LostRealms {
   public class StrikeZone:MonoBehaviour {
    float radius,delay,age;int damage;GameObject ring;
    public static void Create(Vector3 p,float radius,int damage,float delay){
-    var go=new GameObject("Telegraphed strike");go.transform.SetParent(RealmGame.I.World.transform);go.transform.position=p;
+    var g=RealmGame.I;if(!g||!g.SceneRoot)return;
+    var go=new GameObject("Telegraphed strike");go.transform.SetParent(g.SceneRoot);go.transform.position=p;
     var z=go.AddComponent<StrikeZone>();z.radius=radius;z.damage=damage;z.delay=delay;
     z.ring=CombatTelegraph.Create(p,radius,delay,go.transform);
    }
@@ -409,7 +539,8 @@ namespace LostRealms {
   public class DamageTip:MonoBehaviour {
    float age,life=.85f;Color color;TextMesh mesh;
    public static void Show(Vector3 pos,string text,Color color){
-    var go=new GameObject("DamageTip");go.transform.SetParent(RealmGame.I.World.transform,false);go.transform.position=pos;
+    var g=RealmGame.I;if(!g||!g.SceneRoot)return;
+    var go=new GameObject("DamageTip");go.transform.SetParent(g.SceneRoot,false);go.transform.position=pos;
     go.transform.localScale=Vector3.one*.06f;
     var tip=go.AddComponent<DamageTip>();tip.color=color;
     tip.mesh=go.AddComponent<TextMesh>();

@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;using System.Collections;using System.IO;using System.Linq;using UnityEngine;
 namespace LostRealms {
  public static class NewEpicChecks {
@@ -82,3 +83,4 @@ namespace LostRealms {
   }
  }
 }
+#endif

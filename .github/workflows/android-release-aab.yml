@@ -2,7 +2,7 @@ name: Unity 3D Android Release AAB
 
 on:
   push:
-    branches: [Astra3]
+    branches: [Astra3, main, legendary-skin, chatgpt-astra/unity-3d, overhaul-v0.1.26]
   workflow_dispatch:
 
 permissions:

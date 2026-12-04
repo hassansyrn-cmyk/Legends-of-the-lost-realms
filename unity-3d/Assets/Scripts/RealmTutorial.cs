@@ -20,7 +20,7 @@ namespace LostRealms {
    float nearest=NearestFoe(g,hero.transform.position);
    if(Need(seen,Strike)&&nearest<7f){Teach(g,Strike,Touch?"Tap BLADE to strike. Keep hitting to build a COMBO.":"Press J to strike. Keep hitting to build a COMBO.");return;}
    if(Need(seen,Dodge)&&hero.Health<hero.MaxHealth){Teach(g,Dodge,Touch?"Tap DODGE to roll away. Dodge just as a blow lands for a PERFECT DODGE.":"Press SHIFT to dodge. Dodge just as a blow lands for a PERFECT DODGE.");return;}
-   if(Need(seen,Gate)&&(g.Coins>0||g.Gems>0)){Teach(g,Gate,"Coins, gems and defeated foes fill the GATE meter. Reach 60% to open the gate.");return;}
+   if(Need(seen,Gate)&&(g.Coins>0||g.Gems>0)){Teach(g,Gate,"Restore the chapter objectives to awaken the realm gate. Collect coins and gems for extra stars.");return;}
    if(Need(seen,Checkpoint)&&g.CheckpointActive){Teach(g,Checkpoint,"Checkpoint awakened. If you fall, you return here.");return;}
    if(Need(seen,Weapon)&&g.Save.equippedWeapon>=0){Teach(g,Weapon,"New weapon equipped! Change your loadout in the ARSENAL from the pause menu.");return;}
    if(!Need(seen,Strike)&&Need(seen,Spell)&&g.Level>=2&&nearest<12f&&hero.Energy>=15f){Teach(g,Spell,Touch?"Tap SPELL to cast a homing bolt. Hold it for a charged blast.":"Press F to cast a homing bolt. Hold F for a charged blast.");return;}

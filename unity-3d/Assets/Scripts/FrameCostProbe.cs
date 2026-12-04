@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -38,10 +39,27 @@ namespace LostRealms {
      b+=batches.LastValue;s+=setpass.LastValue;t+=tris.LastValue;a+=gc.LastValue;n++;
     }
     frames.Sort();float avg=frames.Average(),p95=frames[(int)(frames.Count*.95f)];
+    double bAvg=b/n,sAvg=s/n,tAvgK=t/n/1000.0;
+    if(Camera.main&&bAvg<1.0){
+     var rt=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);rt.Create();
+     var prevTarget=Camera.main.targetTexture;Camera.main.targetTexture=rt;
+     yield return null;
+     double gb=0,gs=0,gt=0;const int gFrames=8;
+     for(int gi=0;gi<gFrames;gi++){
+      yield return null;
+      long rb=batches.LastValue,rs=setpass.LastValue,rtri=tris.LastValue;
+#if UNITY_EDITOR
+      if(rb==0&&UnityEditor.UnityStats.drawCalls>0){rb=UnityEditor.UnityStats.drawCalls;rs=UnityEditor.UnityStats.setPassCalls;rtri=UnityEditor.UnityStats.triangles;}
+#endif
+      gb+=rb;gs+=rs;gt+=rtri;
+     }
+     Camera.main.targetTexture=prevTarget;rt.Release();Destroy(rt);
+     bAvg=gb/gFrames;sAvg=gs/gFrames;tAvgK=gt/gFrames/1000.0;
+    }
     var rends=FindObjectsByType<Renderer>(FindObjectsSortMode.None);
     var lights=FindObjectsByType<Light>(FindObjectsSortMode.None);
     var ps=FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None);
-    report.AppendLine(chapter+" | "+avg.ToString("F2")+"/"+p95.ToString("F2")+" | "+(b/n).ToString("F0")+" | "+(s/n).ToString("F0")+" | "+(t/n/1000).ToString("F0")+" | "+(a/n/1024).ToString("F1")
+    report.AppendLine(chapter+" | "+avg.ToString("F2")+"/"+p95.ToString("F2")+" | "+bAvg.ToString("F0")+" | "+sAvg.ToString("F0")+" | "+tAvgK.ToString("F0")+" | "+(a/n/1024).ToString("F1")
      +" | "+rends.Length+"("+rends.Count(r=>r.enabled&&r.isVisible)+" visible)"
      +" | "+rends.Count(r=>r is SkinnedMeshRenderer)+" | "+FindObjectsByType<Animator>(FindObjectsSortMode.None).Length
      +" | "+lights.Count(l=>l.enabled)+"/"+lights.Count(l=>l.enabled&&l.shadows!=LightShadows.None)
@@ -56,6 +74,13 @@ namespace LostRealms {
     if(Array.IndexOf(Environment.GetCommandLineArgs(),"-perfAB")>=0)yield return FixedAB(report);
     if(Array.IndexOf(Environment.GetCommandLineArgs(),"-perfGC")>=0)yield return GcAB(report);
    }
+   bool prevAr=GameLanguage.IsArabic;var prevScr=g.Screen;
+   GameLanguage.SetArabic(true);g.Screen=GameScreen.Menu;
+   double arGc=0;int arN=0;
+   for(int ai=0;ai<20;ai++){yield return null;arGc+=gc.LastValue;arN++;}
+   GameLanguage.SetArabic(prevAr);g.Screen=prevScr;
+   report.AppendLine("GPU driver MB="+(UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()/(1024f*1024f)).ToString("F2"));
+   report.AppendLine("Arabic menu GC avg="+(arN>0?arGc/arN/1024.0:0.0).ToString("F1")+" KB/frame");
    report.AppendLine("Main-thread recorder last="+(main.LastValue/1e6).ToString("F2")+"ms");
    main.Dispose();batches.Dispose();setpass.Dispose();tris.Dispose();gc.Dispose();
    System.IO.Directory.CreateDirectory("Validation");System.IO.File.WriteAllText("Validation/frame-cost-"+Arg("-perfTag","run")+".txt",report.ToString());
@@ -119,3 +144,4 @@ namespace LostRealms {
   }
  }
 }
+#endif

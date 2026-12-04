@@ -9,26 +9,40 @@ namespace LostRealms {
  // boss damage. TrapBolt is the shared projectile: emissive shard + Kenney
  // flare billboard + tinted puff trail, impact VFX key per element.
  public sealed class TrapBolt:MonoBehaviour {
+  static Mesh coreMesh,quadMesh;static Material coreMat,flareMat;static Texture2D flareTex;
+  static readonly int ColorId=Shader.PropertyToID("_Color"),EmissionId=Shader.PropertyToID("_EmissionColor");
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){coreMat=null;flareMat=null;flareTex=null;}
+  static Mesh CoreMesh(){
+   if(coreMesh)return coreMesh;
+   coreMesh=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+   if(!coreMesh){var prim=GameObject.CreatePrimitive(PrimitiveType.Cube);coreMesh=prim.GetComponent<MeshFilter>().sharedMesh;Object.Destroy(prim);}
+   return coreMesh;
+  }
+  static Mesh QuadMesh(){
+   if(quadMesh)return quadMesh;
+   quadMesh=new Mesh{name="Trap bolt quad",vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(.5f,-.5f,0),new Vector3(.5f,.5f,0),new Vector3(-.5f,.5f,0)},triangles=new[]{0,1,2,0,2,3},uv=new[]{new Vector2(0,0),new Vector2(1,0),new Vector2(1,1),new Vector2(0,1)}};
+   quadMesh.RecalculateNormals();quadMesh.RecalculateBounds();return quadMesh;
+  }
   Vector3 vel;float damage,age,life,playerRadius,enemyRadius;int power;Color trail;string impactKey;Transform flare;bool froze;
   public static TrapBolt Fire(Vector3 pos,Vector3 velocity,float damage,int power,Color color,string impactKey,float scale=1f,float boltLife=3f){
    var go=new GameObject("Trap bolt");
    go.transform.SetParent(RealmGame.I?RealmGame.I.World.transform:null,false);
    go.transform.position=pos;
-   var core=go.AddComponent<MeshFilter>();core.sharedMesh=Resources.GetBuiltinResource<Mesh>("Cube.fbx")?Resources.GetBuiltinResource<Mesh>("Cube.fbx"):null;
-   if(!core.sharedMesh){var prim=GameObject.CreatePrimitive(PrimitiveType.Cube);core.sharedMesh=prim.GetComponent<MeshFilter>().sharedMesh;Object.Destroy(prim);}
+   var core=go.AddComponent<MeshFilter>();core.sharedMesh=CoreMesh();
    go.transform.localScale=Vector3.one*.16f*scale;
    var mr=go.AddComponent<MeshRenderer>();
-   var m=new Material(Shader.Find("Standard")){name="Trap bolt core"};
-   m.color=color;m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",color*1.6f);
-   mr.sharedMaterial=m;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+   if(!coreMat){coreMat=new Material(Shader.Find("Standard")){name="Trap bolt core shared",color=Color.white};coreMat.EnableKeyword("_EMISSION");}
+   mr.sharedMaterial=coreMat;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+   var coreBlock=new MaterialPropertyBlock();coreBlock.SetColor(ColorId,color);coreBlock.SetColor(EmissionId,color*1.6f);mr.SetPropertyBlock(coreBlock);
    // billboard flare child on the Kenney flare sprite
    var flareGo=new GameObject("flare");flareGo.transform.SetParent(go.transform,false);
-   var fq=flareGo.AddComponent<MeshFilter>();
-   var quad=new Mesh{vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(.5f,-.5f,0),new Vector3(.5f,.5f,0),new Vector3(-.5f,.5f,0)},triangles=new[]{0,1,2,0,2,3},uv=new[]{new Vector2(0,0),new Vector2(1,0),new Vector2(1,1),new Vector2(0,1)}};
-   quad.RecalculateNormals();quad.RecalculateBounds();fq.sharedMesh=quad;
+   flareGo.AddComponent<MeshFilter>().sharedMesh=QuadMesh();
    var fr=flareGo.AddComponent<MeshRenderer>();
-   var fm=new Material(Shader.Find("Sprites/Default"));fm.mainTexture=Resources.Load<Texture2D>("VFX/Textures/flare_01");fm.color=new Color(color.r,color.g,color.b,.9f);
-   fr.sharedMaterial=fm;fr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+   if(!flareTex)flareTex=Resources.Load<Texture2D>("VFX/Textures/flare_01");
+   if(!flareMat){flareMat=new Material(Shader.Find("Sprites/Default")){name="Trap bolt flare shared",mainTexture=flareTex};}
+   fr.sharedMaterial=flareMat;fr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+   var flareBlock=new MaterialPropertyBlock();flareBlock.SetColor(ColorId,new Color(color.r,color.g,color.b,.9f));fr.SetPropertyBlock(flareBlock);
    flareGo.transform.localScale=Vector3.one*2.6f*scale;
    var b=go.AddComponent<TrapBolt>();
    b.vel=velocity;b.damage=damage;b.power=power;b.trail=color;b.impactKey=impactKey;b.life=boltLife;b.flare=flareGo.transform;

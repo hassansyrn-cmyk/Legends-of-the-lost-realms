@@ -3,6 +3,9 @@ using System.Collections.Generic;
 namespace LostRealms {
  public static class Art {
   static readonly Dictionary<Color,Material> materials=new Dictionary<Color,Material>();
+  static readonly Dictionary<(string,Color32),Material> pickupMaterials=new Dictionary<(string,Color32),Material>();
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){materials.Clear();pickupMaterials.Clear();}
   public static Material Material(Color color){
    if(materials.TryGetValue(color,out var m)&&m)return m;
    m=new Material(Shader.Find("Standard"));m.color=color;m.SetFloat("_Glossiness",.22f);
@@ -56,12 +59,17 @@ namespace LostRealms {
      go.transform.localPosition=Vector3.zero;
      go.transform.localRotation=Quaternion.identity;
      go.transform.localScale=Vector3.one;
-    var material=(glow!=null&&glow)?glow:new Material(Shader.Find("Standard")){name="Pickup "+name};
-    if(!glow){
-     material.color=color;
-     if(material.HasProperty("_Glossiness"))material.SetFloat("_Glossiness",.7f);
-     if(material.HasProperty("_Metallic"))material.SetFloat("_Metallic",name=="Coin"||name=="StarCoin"?.6f:.12f);
-     if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",color*.45f);}
+    Material material=(glow!=null&&glow)?glow:null;
+    if(!material){
+     var key=(name,(Color32)color);
+     if(!pickupMaterials.TryGetValue(key,out material)||!material){
+      material=new Material(Shader.Find("Standard")){name="Pickup "+name};
+      material.color=color;
+      if(material.HasProperty("_Glossiness"))material.SetFloat("_Glossiness",.7f);
+      if(material.HasProperty("_Metallic"))material.SetFloat("_Metallic",name=="Coin"||name=="StarCoin"?.6f:.12f);
+      if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",color*.45f);}
+      pickupMaterials[key]=material;
+     }
     }
     foreach(var renderer in go.GetComponentsInChildren<Renderer>(true))renderer.sharedMaterial=material;
     var renderers=go.GetComponentsInChildren<Renderer>(true);
@@ -124,7 +132,7 @@ static readonly float[][] RouteY={
     new float[]{0,.8f,1.6f,2.4f,3.2f,3.9f,3.2f,2.4f,1.6f,.8f,0,0},
     new float[]{0,1,2,3,2,1,0,0}};
   int realm,level;Color top,stone,accent;System.Random random;
-public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>())gameObject.AddComponent<ExplorationPhysicsStep>();if(stage>=21){BuildAstral(stage);return;}if(stage>=16){BuildStorm(stage);return;}level=stage;realm=world;IsBoss=stage==4||stage==7||stage==10||stage==15;random=new System.Random(stage*793);accent=RealmGame.Accents[world];
+public void Build(int stage,int world){IslandSpatialMap.Clear();if(!GetComponent<ExplorationPhysicsStep>())gameObject.AddComponent<ExplorationPhysicsStep>();if(stage>=21){BuildAstral(stage);return;}if(stage>=16){BuildStorm(stage);return;}level=stage;realm=world;IsBoss=stage==4||stage==7||stage==10||stage==15;random=new System.Random(stage*793);accent=RealmGame.Accents[world];
     top=world==0?new Color(.18f,.38f,.29f):world==1?new Color(.63f,.38f,.20f):world==2?new Color(.59f,.75f,.82f):new Color(.32f,.22f,.27f);
     stone=world==0?new Color(.10f,.20f,.20f):world==1?new Color(.32f,.20f,.16f):world==2?new Color(.23f,.35f,.48f):new Color(.14f,.12f,.15f);
     RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogDensity=.011f;
@@ -235,6 +243,10 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
     if(i>=2&&!last){int kind=(stage+i)%8;
      if(stage>=9&&i%6==2)kind=17;else if(stage>=3&&i%6==2)kind=11;else if(stage>=5&&i%5==4)kind=12;else if(stage>=6&&i%7==3)kind=13;else if(stage>=4&&i%6==5)kind=14;else if(stage>=4&&i%7==6)kind=15;else if(stage>=5&&i==7)kind=16;else if(stage>=3&&((stage+i)%8)==2)kind=18;else if(stage>=4&&((stage+i)%8)==5)kind=19;else if(stage>=4&&((stage+i)%8)==6)kind=20;
      if(world==1&&i==5)kind=25;else if(stage>=11&&i==5)kind=24;else if(stage>=5&&i==4&&(world==1||world==3))kind=23;else if(stage>=2&&i==3&&world==0)kind=22;
+     if(EndgameSystem.EffectiveDifficulty(RealmGame.I?RealmGame.I.Save:null)==DifficultyTier.Ascended&&stage<=10){
+      int[] ngPool={22,24,26,29,14};
+      kind=ngPool[(stage+i)%ngPool.Length];
+     }
      kind=ChapterAdventure.GuardKind(stage,i,kind);
      float ez=arch==IslandArchetype.TieredPlatform?-2.2f:1f;float ey=arch==IslandArchetype.TieredPlatform?1.28f:.03f;
      if(arch==IslandArchetype.SteppingStones){
@@ -286,6 +298,7 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
      if(IsBoss)SpawnEnemy(p+new Vector3(0,.05f,-1),world==3?21:world+8,true,p,width,length);}
    }
     RealmScenery.Upgrade(this,realm);
+    IslandSpatialMap.Clear();
     ChapterLayout.PlaceTurretsOnDeck(transform);
     InteractionClearance.MoveDesertSpikes(this,stage);
     RealmProps.SpawnGuard=Spawn;
@@ -311,6 +324,16 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
       ChapterLayout.SettleEnemies(transform);
       ChapterLayout.Clean(transform);
       InteractionClearance.Clear(this,stage);
+      ChapterBlueprints.BuildSetPiece(this,stage);
+      if(stage>=2&&PuzzleSlots.Count>0){
+       int slotIdx=stage%PuzzleSlots.Count;
+       var slot=PuzzleSlots[slotIdx];
+       if(ExpansionChapter.EnabledFor(stage)&&slot.index==4&&PuzzleSlots.Count>1)slot=PuzzleSlots[(slotIdx+1)%PuzzleSlots.Count];
+       if(!ExpansionChapter.EnabledFor(stage)||slot.index!=4){
+        Vector3 barrelSpot=NudgeSpot(slot.island,new Vector3(slot.width*.28f,.05f,-slot.length*.24f),1.2f,slot.width,slot.length);
+        if(TrapArt.IsClear(slot.island,barrelSpot,1.1f))ExplosiveBarrel.Place(slot.island,barrelSpot);
+       }
+      }
      }
    GameObject FindIsland(Vector3 p){
     if(Physics.Raycast(p+Vector3.up*6f,Vector3.down,out var rh,14f,~0,QueryTriggerInteraction.Ignore)){
@@ -478,6 +501,7 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
    }
    void CollectTrap<T>(System.Collections.Generic.List<TrapFoot> o,bool seg,float r) where T:Component{
     foreach(var c in FindObjectsByType<T>(FindObjectsInactive.Include,FindObjectsSortMode.None)){
+     if(!c.transform.IsChildOf(transform))continue;
      var f=new TrapFoot{go=c.gameObject,island=IslandOf(c.transform),pos=c.transform.position,r=r,seg=false};
      if(c is DartTurret turret)f.r=turret.PlacementRadius;
      if(seg){
@@ -509,6 +533,8 @@ public void Build(int stage,int world){if(!GetComponent<ExplorationPhysicsStep>(
     CollectTrap<FlameBrazier>(traps,false,.9f);
     CollectTrap<FrostTotem>(traps,false,1.5f);
     CollectTrap<SerpentStatue>(traps,false,1f);
+    CollectTrap<FireBar>(traps,false,1.5f);
+    CollectTrap<ArcaneLaser>(traps,false,1.5f);
     for(int i=0;i<traps.Count;i++)for(int j=i+1;j<traps.Count;j++){
      var A=traps[i];var B=traps[j];
      if(!A.go||!B.go||!A.island||!B.island||A.island!=B.island)continue;
@@ -891,6 +917,9 @@ void WeaponDrop(Vector3 p,WeaponId id){
     }
     go.AddComponent<RealmHeal>().Origin=p;
    }
+   static Material aetherPotionMat;
+   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+   static void ResetWorldStatics(){aetherPotionMat=null;}
    void AetherPickup(Vector3 p){
     Physics.SyncTransforms();
     var hits=Physics.RaycastAll(p+Vector3.up*6f,Vector3.down,12f,~0,QueryTriggerInteraction.Ignore);
@@ -902,16 +931,17 @@ void WeaponDrop(Vector3 p,WeaponId id){
     if(island!=null)parent=island.transform;
     var go=new GameObject("Aether pickup");go.transform.SetParent(parent,false);go.transform.position=p;
     Color potionPurple=new Color(.72f,.18f,.95f);
-    var palTex=Resources.Load<Texture2D>("Pickups/Gradient Pallete");
-    Material potionMat=null;
-    if(palTex){
-     potionMat=new Material(Shader.Find("Standard")){name="AetherPotion_Mat",color=potionPurple,mainTexture=palTex};
-     potionMat.SetFloat("_Glossiness",.65f);
-     potionMat.SetFloat("_Metallic",.15f);
-     potionMat.EnableKeyword("_EMISSION");
-     potionMat.SetColor("_EmissionColor",potionPurple*.45f);
+    if(!aetherPotionMat){
+     var palTex=Resources.Load<Texture2D>("Pickups/Gradient Pallete");
+     if(palTex){
+      aetherPotionMat=new Material(Shader.Find("Standard")){name="AetherPotion_Mat",color=potionPurple,mainTexture=palTex};
+      aetherPotionMat.SetFloat("_Glossiness",.65f);
+      aetherPotionMat.SetFloat("_Metallic",.15f);
+      aetherPotionMat.EnableKeyword("_EMISSION");
+      aetherPotionMat.SetColor("_EmissionColor",potionPurple*.45f);
+     }
     }
-    if(!Art.PickupModel("RedPotion",go.transform,potionPurple,.55f,potionMat)){
+    if(!Art.PickupModel("RedPotion",go.transform,potionPurple,.55f,aetherPotionMat)){
      Art.Shape("PotionBulb",PrimitiveType.Sphere,new Vector3(0,.08f,0),new Vector3(.38f,.38f,.38f),potionPurple,go.transform);
      Art.Shape("PotionNeck",PrimitiveType.Cylinder,new Vector3(0,.28f,0),new Vector3(.18f,.12f,.18f),new Color(.85f,.35f,1f),go.transform);
      Art.Shape("PotionCork",PrimitiveType.Cylinder,new Vector3(0,.37f,0),new Vector3(.16f,.06f,.16f),new Color(.55f,.35f,.2f),go.transform);
@@ -1002,6 +1032,11 @@ void WeaponDrop(Vector3 p,WeaponId id){
   }
  }
 public class RealmPickup:MonoBehaviour {
+   public static readonly List<RealmPickup> Active=new List<RealmPickup>();
+   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+   static void ResetActive(){Active.Clear();}
+   void OnEnable(){if(!Active.Contains(this))Active.Add(this);}
+   void OnDisable(){Active.Remove(this);}
    public bool Gem;public Vector3 Origin;
    Vector3 localOrigin;bool hasLocal;
    void Start(){

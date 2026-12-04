@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.Reflection;
@@ -55,3 +56,4 @@ namespace LostRealms {
   }
  }
 }
+#endif

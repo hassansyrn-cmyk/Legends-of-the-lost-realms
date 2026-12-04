@@ -1,2 +1,12 @@
 shader=OK
 magenta%=0.0
+hdr_magenta%=0.0
+RealmPost_ok=YES
+RealmPanoramicSky_ok=YES
+FoliageWind_ok=YES
+Weathered_ok=YES
+VfxAdditive_ok=YES
+RealmLiquid_ok=YES
+RealmAurora_ok=YES
+RealmLiquid_magenta%=0.0
+RealmAurora_magenta%=0.0

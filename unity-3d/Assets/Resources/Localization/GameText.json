@@ -1766,8 +1766,8 @@
     },
     {
       "key": "text.92a585d44257",
-      "english": "- 20% RARE SPECIAL-HOLD WEAPONS (12 Elemental/Charged weapons)",
-      "arabic": "- 20% أسلحة نادرة بشحن خاص (12 سلاحًا عنصريًا أو مشحونًا)",
+      "english": "- 20% RARE SPECIAL-HOLD WEAPONS (11 Elemental/Charged weapons)",
+      "arabic": "- 20% أسلحة نادرة بشحن خاص (11 سلاحًا عنصريًا أو مشحونًا)",
       "context": "RealmGame.cs:1229; preserve numeric placeholders; logical RTL text; responsive font fitting",
       "maxCharacters": 87
     },
@@ -1997,8 +1997,8 @@
     },
     {
       "key": "text.23d989204d69",
-      "english": "Master 49 unique elemental blades, spears, and axes.\nConquer 15 floating island chapters and vanquish all four realm titans.",
-      "arabic": "أتقن 49 سلاحًا فريدًا من نصال العناصر والرماح والفؤوس.\nاجتز 15 فصلًا على الجزر العائمة، واهزم عمالقة العوالم الأربعة.",
+      "english": "Master 48 unique weapons across four fighting styles.\nConquer 25 chapters across six lost realms and vanquish every guardian.",
+      "arabic": "أتقن 48 سلاحًا فريدًا عبر أربعة أساليب قتال.\nاجتز 25 فصلًا عبر ستة عوالم مفقودة، واهزم كل حارس.",
       "context": "TestAdService.cs:89; preserve numeric placeholders; logical RTL text; responsive font fitting",
       "maxCharacters": 147
     },
@@ -6655,7 +6655,7 @@
     {"key":"tutorial.strike.keys","english":"Press J to strike. Keep hitting to build a COMBO.","arabic":"اضغط J لتضرب. واصل الضرب لتبني سلسلة ضربات.","context":"First-steps lesson (keyboard)","maxCharacters":90},
     {"key":"tutorial.dodge.touch","english":"Tap DODGE to roll away. Dodge just as a blow lands for a PERFECT DODGE.","arabic":"اضغط المراوغة لتتدحرج بعيدًا. راوغ لحظة وصول الضربة لتنفذ مراوغة مثالية.","context":"First-steps lesson (touch)","maxCharacters":110},
     {"key":"tutorial.dodge.keys","english":"Press SHIFT to dodge. Dodge just as a blow lands for a PERFECT DODGE.","arabic":"اضغط SHIFT للمراوغة. راوغ لحظة وصول الضربة لتنفذ مراوغة مثالية.","context":"First-steps lesson (keyboard)","maxCharacters":110},
-    {"key":"tutorial.gate","english":"Coins, gems and defeated foes fill the GATE meter. Reach 60% to open the gate.","arabic":"العملات والجواهر والأعداء المهزومون تملأ مقياس البوابة. بلوغ 60% يفتح البوابة.","context":"First-steps lesson","maxCharacters":110},
+    {"key":"tutorial.gate","english":"Restore the chapter objectives to awaken the realm gate. Collect coins and gems for extra stars.","arabic":"أعد إحياء أهداف الفصل لإيقاظ بوابة العالم. اجمع العملات والجواهر لنجوم إضافية.","context":"First-steps lesson","maxCharacters":110},
     {"key":"tutorial.checkpoint","english":"Checkpoint awakened. If you fall, you return here.","arabic":"استيقظت نقطة الحفظ. إن سقطت فستعود إلى هنا.","context":"First-steps lesson","maxCharacters":90},
     {"key":"tutorial.weapon","english":"New weapon equipped! Change your loadout in the ARSENAL from the pause menu.","arabic":"تم تجهيز سلاح جديد! غيّر عتادك من الترسانة في قائمة الإيقاف المؤقت.","context":"First-steps lesson","maxCharacters":110},
     {"key":"tutorial.spell.touch","english":"Tap SPELL to cast a homing bolt. Hold it for a charged blast.","arabic":"اضغط التعويذة لتطلق قذيفة موجهة. اضغط مطولًا لانفجار مشحون.","context":"First-steps lesson (touch)","maxCharacters":100},
@@ -6689,6 +6689,9 @@
     {"key":"r12.needs.frost","english":"NEEDS FROST","arabic":"يحتاج الصقيع","context":"Round 12 puzzle","maxCharacters":30},
     {"key":"r12.needs.gale","english":"NEEDS GALE","arabic":"يحتاج العاصفة","context":"Round 12 puzzle","maxCharacters":30},
     {"key":"r12.block.returns","english":"THE BLOCK RETURNS","arabic":"عادت الكتلة","context":"Round 12 puzzle","maxCharacters":30},
-    {"key":"r12.stairs.faded","english":"The phantom stairs faded. Strike the crystal to try again.","arabic":"تلاشى الدرج الشبحي. اضرب البلّورة لتحاول مجددًا.","context":"Round 12 puzzle","maxCharacters":110}
+    {"key":"r12.stairs.faded","english":"The phantom stairs faded. Strike the crystal to try again.","arabic":"تلاشى الدرج الشبحي. اضرب البلّورة لتحاول مجددًا.","context":"Round 12 puzzle","maxCharacters":110},
+    {"key":"menu.newjourney.title","english":"START A NEW JOURNEY?","arabic":"بدء رحلة جديدة؟","context":"New journey confirmation","maxCharacters":40},
+    {"key":"menu.newjourney.body","english":"Your current progress, weapons, outfits and upgrades will be reset.","arabic":"ستتم إعادة ضبط تقدمك الحالي وأسلحتك وأزيائك وترقياتك.","context":"New journey confirmation","maxCharacters":100},
+    {"key":"menu.newjourney.confirm","english":"RESET & START","arabic":"إعادة الضبط والبدء","context":"New journey confirmation","maxCharacters":30}
   ]
 }

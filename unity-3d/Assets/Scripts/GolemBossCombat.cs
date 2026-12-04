@@ -34,6 +34,7 @@ namespace LostRealms {
      poseState="victory";poseUntil=g.Elapsed+1.35f;Visual.Restart("victory");
      slamReady=g.Elapsed+(3.5f-g.Realm*.5f);chargeReady=g.Elapsed+(5f-g.Realm*.5f);
     bossAddAt=g.Elapsed+5f;
+    if(Kind==8&&phase>=2)BossArenaMechanics.SpawnRootTethers(this);
      g.Sound("boss_roar_"+Kind,RealmAudio.BossPitch(Kind));g.CameraRig.Shake=.3f;
     return;
    }
@@ -86,7 +87,8 @@ namespace LostRealms {
      return;
     }
     if(distance<3f){
-     golemMove=attackCount++%5;
+     if(RealmGame.Testing)golemMove=attackCount++%5;
+     else{attackCount++;golemMove=phase>=3&&(attackCount%2==0)?1:(attackCount%5);}
      golemComboPending=golemMove==1||(phase>=2&&golemMove==3);
      target=g.Player.transform.position;target.y=baseY;
      attackOrigin=transform.position;

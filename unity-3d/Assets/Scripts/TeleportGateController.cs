@@ -143,8 +143,8 @@ namespace LostRealms {
     EnsureBaseColliders();
     ApplyRealmColors();
 
-    // Boss stages start locked until the guardian is defeated
-    if (RealmGame.I != null && RealmGame.I.World != null && RealmGame.I.World.IsBoss) {
+    // Locked until chapter objectives and guardian conditions allow the gate to open.
+    if (RealmGame.I != null && !RealmGame.I.GateOpen()) {
      SetState(GateState.Locked);
     } else {
      SetState(GateState.Active);
@@ -367,10 +367,9 @@ namespace LostRealms {
    var g = RealmGame.I;
    if (!g || g.Screen != GameScreen.Playing) return;
 
-   // 1. Check Locked -> Activating (e.g. boss defeated)
+   // 1. Check Locked -> Activating when gate requirements are met
    if (State == GateState.Locked) {
-    bool bossAlive = g.World != null && g.World.IsBoss && g.Enemies != null && g.Enemies.Exists(x => x && x.Boss && x.Health > 0);
-    if (!bossAlive) {
+    if (g.GateOpen()) {
      SetState(GateState.Activating);
     }
    }
@@ -415,7 +414,7 @@ namespace LostRealms {
     // A sealed gate (or live guardian) refuses Finish: snap back to Active
     // so the player can retry after meeting the requirement instead of
     // wedging the gate in Completed forever.
-    if (RealmGame.I == null || RealmGame.I.Screen != GameScreen.Complete) { SetState(GateState.Active); yield break; }
+    if (RealmGame.I == null || RealmGame.I.Screen != GameScreen.Complete) { SetState(RealmGame.I != null && !RealmGame.I.GateOpen() ? GateState.Locked : GateState.Active); yield break; }
     yield return new WaitForSeconds(0.8f);
     SetState(GateState.Completed);
    }

@@ -246,6 +246,20 @@ namespace LostRealms {
    label.AddComponent<ExpansionBillboard>();return go.transform;
   }
   public bool CanActivate(ExpansionNode node){if(node.Completed)return false;if(Definition.Ordered&&node.Order!=CompletedCount)return false;foreach(var e in node.Guards)if(e&&e.Health>0)return false;return node.Element<0||Game.Player.Power==node.Element;}
+  public static void OnTactileStrike(Vector3 pos,Vector3 fwd,float reach,int power){
+   var g=RealmGame.I;if(!g||!g.Adventure||g.Screen!=GameScreen.Playing)return;
+   var adv=g.Adventure;
+   if(adv.Definition.Kind==AdventureKind.Ritual)return;
+   for(int i=0;i<adv.Nodes.Count;i++){
+    var node=adv.Nodes[i];if(!node||node.Completed||!adv.CanActivate(node))continue;
+    Vector3 d=node.transform.position-pos;d.y=0;
+    if(d.magnitude<=reach+1.4f){
+     Pulse.Create(node.transform.position+Vector3.up*.5f,2.1f,RealmGame.ElementColors[Mathf.Clamp(power,0,2)],.35f);
+     DamageTip.Show(node.transform.position+Vector3.up*1.9f,"STRUCK!",new Color(1f,.9f,.45f));
+     adv.Complete(node);
+    }
+   }
+  }
   public void Complete(ExpansionNode node){
    if(!CanActivate(node))return;
    if(Definition.Kind==AdventureKind.Ambush&&!node.WaveStarted){

@@ -95,8 +95,8 @@ namespace LostRealms {
    if(final)Vfx.Play("ga_vfx_Tornado_01",hero.transform.position,Quaternion.identity,.8f);
   }
   static void Spawn(Mesh mesh,Vector3 pos,Quaternion rot,Vector3 scale,Color color,float life,float sweep,float grow){
-   var g=RealmGame.I;if(!g||!g.World)return;
-   var go=new GameObject("Swing fx");go.transform.SetParent(g.World.transform,false);go.transform.SetPositionAndRotation(pos,rot*Quaternion.Euler(0f,-sweep*.5f,0f));go.transform.localScale=scale*.9f;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;
+   var go=new GameObject("Swing fx");go.transform.SetParent(g.SceneRoot,false);go.transform.SetPositionAndRotation(pos,rot*Quaternion.Euler(0f,-sweep*.5f,0f));go.transform.localScale=scale*.9f;
    go.AddComponent<MeshFilter>().sharedMesh=mesh;var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=VfxAdditive.Material(BladeTexture());mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;mr.receiveShadows=false;
    var fx=go.AddComponent<SweepFx>();fx.Setup(mr,color,life,sweep,scale,grow);
   }
@@ -108,7 +108,7 @@ namespace LostRealms {
   }
   public static void GroundSlam(Vector3 at,int power,float scale){
    Slams++;
-   var g=RealmGame.I;if(!g||!g.World)return;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;
    Vector3 ground=at;if(Physics.Raycast(at+Vector3.up*1.2f,Vector3.down,out var hit,3.5f,~0,QueryTriggerInteraction.Ignore)&&!hit.collider.GetComponentInParent<Enemy>()&&!hit.collider.GetComponentInParent<Hero>())ground=hit.point;
    Vfx.Play("ga_vfx_Shockwave_01",ground+Vector3.up*.12f,Quaternion.identity,1.1f*scale);
    KenneyPuff.Burst(ground+Vector3.up*.1f,new Color(.66f,.6f,.5f),Mathf.RoundToInt(12*scale),1.1f*scale);
@@ -199,19 +199,19 @@ namespace LostRealms {
   static readonly int TintId=Shader.PropertyToID("_TintColor");
   public static Texture2D Glow=>tex?tex:(tex=SoftGlow());
   public static void Spawn(Vector3 at,Color c,float size,float life){
-   var g=RealmGame.I;if(!g||!g.World)return;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;
    FlareFx f=null;for(int i=0;i<pool.Count;i++){if(!pool[i]){pool.RemoveAt(i);i--;continue;}if(!pool[i].gameObject.activeSelf){f=pool[i];break;}}
    if(!f){
     if(pool.Count>=14){f=pool[0];pool.RemoveAt(0);pool.Add(f);}
     else{
-     var go=new GameObject("Impact flare");go.transform.SetParent(g.World.transform,false);
+     var go=new GameObject("Impact flare");go.transform.SetParent(g.SceneRoot,false);
      go.AddComponent<MeshFilter>().sharedMesh=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
      f=go.AddComponent<FlareFx>();f.mr=go.AddComponent<MeshRenderer>();f.mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;f.mr.receiveShadows=false;
      if(!tex)tex=SoftGlow();
      f.mr.sharedMaterial=VfxAdditive.Material(tex);f.mpb=new MaterialPropertyBlock();pool.Add(f);
     }
    }
-   if(f.transform.parent!=g.World.transform)f.transform.SetParent(g.World.transform,false);
+   if(f.transform.parent!=g.SceneRoot)f.transform.SetParent(g.SceneRoot,false);
    f.transform.position=at;f.color=c;f.size=size;f.life=Mathf.Max(.04f,life);f.age=0f;f.gameObject.SetActive(true);f.Tick();
   }
   void Update(){var g=RealmGame.I;if(g&&g.Screen!=GameScreen.Playing)return;age+=Time.deltaTime;if(age>=life){gameObject.SetActive(false);return;}Tick();}
@@ -238,11 +238,11 @@ namespace LostRealms {
   MeshRenderer mr;MaterialPropertyBlock mpb;float age,life=4.5f;Color glow;
   static readonly int ColorId=Shader.PropertyToID("_Color");
   public static void Place(Vector3 at,Vector3 normal,float size,Color glow){
-   var g=RealmGame.I;if(!g||!g.World)return;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;
    if(RealmGraphics.Current==RealmGraphics.Tier.Low&&size<2f)return;
    live.RemoveAll(d=>!d);
    if(live.Count>=8){var old=live[0];live.RemoveAt(0);if(old)Destroy(old.gameObject);}
-   var go=new GameObject("Ground crack");go.transform.SetParent(g.World.transform,false);
+   var go=new GameObject("Ground crack");go.transform.SetParent(g.SceneRoot,false);
    go.transform.position=at+normal*.03f;go.transform.rotation=Quaternion.FromToRotation(Vector3.up,normal)*Quaternion.Euler(90f,Random.Range(0f,360f),0f);
    go.transform.localScale=Vector3.one*size*2f;
    go.AddComponent<MeshFilter>().sharedMesh=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
@@ -275,7 +275,7 @@ namespace LostRealms {
  public sealed class IceSpikes:MonoBehaviour {
   static Material mat;static Mesh spike;float age;Vector3 full;
   public static void Ring(Vector3 c,float radius,int count){
-   var g=RealmGame.I;if(!g||!g.World)return;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;
    if(!spike){spike=new Mesh{name="Ice spike"};var v=new[]{new Vector3(0,1,0),new Vector3(.5f,0,0),new Vector3(0,0,.5f),new Vector3(-.5f,0,0),new Vector3(0,0,-.5f)};spike.vertices=v;spike.triangles=new[]{0,2,1,0,3,2,0,4,3,0,1,4};spike.RecalculateNormals();spike.RecalculateBounds();}
    if(!mat){mat=new Material(Shader.Find("Standard")){name="Ice spike",color=new Color(.62f,.88f,1f)};mat.SetFloat("_Glossiness",.9f);mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",new Color(.18f,.45f,.7f));}
    for(int ring=0;ring<2;ring++){
@@ -283,7 +283,7 @@ namespace LostRealms {
     for(int i=0;i<n;i++){
      float a=(i+(ring*.5f))*Mathf.PI*2f/n;Vector3 p=c+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*r;
      if(Physics.Raycast(p+Vector3.up*2.5f,Vector3.down,out var hit,5f,~0,QueryTriggerInteraction.Ignore)&&!hit.collider.GetComponentInParent<Enemy>()&&!hit.collider.GetComponentInParent<Hero>())p=hit.point;else continue;
-     var go=new GameObject("Ice spike");go.transform.SetParent(g.World.transform,false);go.transform.position=p;
+     var go=new GameObject("Ice spike");go.transform.SetParent(g.SceneRoot,false);go.transform.position=p;
      go.transform.rotation=Quaternion.Euler(Random.Range(-18f,18f),Random.Range(0f,360f),Random.Range(-18f,18f));
      go.AddComponent<MeshFilter>().sharedMesh=spike;var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=mat;
      var s=go.AddComponent<IceSpikes>();float h=Random.Range(1.3f,2.4f)*(ring==0?1.2f:1f);s.full=new Vector3(h*.42f,h,h*.42f);go.transform.localScale=Vector3.zero;s.age=-ring*.06f-i*.008f;
@@ -312,8 +312,8 @@ namespace LostRealms {
   static readonly int TintId=Shader.PropertyToID("_TintColor");
   // skipWithin: foes the blade arc already covered (within that distance of `origin`) are not struck again.
   public static void Fire(Vector3 at,Vector3 direction,float damage,int power,WeaponDefinition weapon,Vector3 origin=default,float skipWithin=0f){
-   var g=RealmGame.I;if(!g||!g.World)return;direction.y=0;if(direction.sqrMagnitude<.01f)return;direction.Normalize();
-   var go=new GameObject("Crescent wave");go.transform.SetParent(g.World.transform,false);go.transform.position=at;go.transform.rotation=Quaternion.LookRotation(direction)*Quaternion.Euler(0f,0f,-12f);go.transform.localScale=Vector3.one*1.9f;
+   var g=RealmGame.I;if(!g||!g.SceneRoot)return;direction.y=0;if(direction.sqrMagnitude<.01f)return;direction.Normalize();
+   var go=new GameObject("Crescent wave");go.transform.SetParent(g.SceneRoot,false);go.transform.position=at;go.transform.rotation=Quaternion.LookRotation(direction)*Quaternion.Euler(0f,0f,-12f);go.transform.localScale=Vector3.one*1.9f;
    go.AddComponent<MeshFilter>().sharedMesh=CrescentMesh();
    var w=go.AddComponent<CrescentWave>();w.mr=go.AddComponent<MeshRenderer>();w.mr.sharedMaterial=VfxAdditive.Material(Resources.Load<Texture2D>("VFX/Textures/light_02"));w.mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
    w.dir=direction;w.damage=damage;w.power=power;w.weapon=weapon;w.color=Color.Lerp(RealmGame.ElementColors[Mathf.Clamp(power,0,2)],Color.white,.25f);w.mpb=new MaterialPropertyBlock();Fired++;
@@ -330,10 +330,11 @@ namespace LostRealms {
    float dt=Time.deltaTime;age+=dt;float step=speed*dt;
    if(Physics.Raycast(transform.position,dir,out var wall,step+.2f,~0,QueryTriggerInteraction.Ignore)&&!wall.collider.GetComponentInParent<Enemy>()&&!wall.collider.GetComponentInParent<Hero>()&&wall.normal.y<.5f){Burst();return;}
    transform.position+=dir*step;
-   foreach(var e in g.Enemies.ToArray()){
-    if(!e||e.Health<=0||struck.Contains(e))continue;Vector3 d=e.transform.position-transform.position;if(Mathf.Abs(d.y+.9f)>2.4f)continue;d.y=0;
-    if(d.magnitude<1.6f+e.Radius){struck.Add(e);e.Hit(damage,power,false,dir,false);e.PoiseHit(damage*.8f);SwingFx.ImpactFlash(e.transform.position+Vector3.up*1f,power,true);}
-   }
+   var waveFoes=g.RentEnemySnapshot();
+   try{for(int wi=0;wi<waveFoes.Count;wi++){
+    var e=waveFoes[wi];if(!e||e.Health<=0||struck.Contains(e))continue;Vector3 d=e.transform.position-transform.position;if(Mathf.Abs(d.y+.9f)>2.4f)continue;d.y=0;
+    if(d.magnitude<1.6f+e.Radius){struck.Add(e);float prior=e.Health;e.Hit(damage,power,false,dir,false);e.PoiseHit(damage*.8f);if(g.Player&&e.Health<prior){g.Player.AddBurst(Mathf.Min(8f,(prior-e.Health)*2f));CombatStyle.Record("charged",12f);}SwingFx.ImpactFlash(e.transform.position+Vector3.up*1f,power,true);}
+   }}finally{g.ReturnEnemySnapshot(waveFoes);}
    float a=age<life*.7f?1f:Mathf.Clamp01((life-age)/(life*.3f));
    mpb.SetColor(TintId,new Color(color.r*.55f,color.g*.55f,color.b*.55f,.5f*a));mr.SetPropertyBlock(mpb);
    transform.localScale=Vector3.one*Mathf.Lerp(1.9f,2.6f,age/life);

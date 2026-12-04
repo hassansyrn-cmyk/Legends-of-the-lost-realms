@@ -18,13 +18,16 @@ namespace LostRealms {
    Box(new Rect(0,0,1280,720),AstralUI.Veil);
    var astrolabe=AstralUI.Tex("sanctum_astrolabe");
    if(astrolabe){var m=GUI.matrix;GUIUtility.RotateAroundPivot(Time.unscaledTime*12f%360f,new Vector2(640,330));GUI.color=new Color(1,1,1,.28f);GUI.DrawTexture(new Rect(440,130,400,400),astrolabe,ScaleMode.ScaleToFit);GUI.color=Color.white;GUI.matrix=m;}
-   AstralUI.Board(new Rect(370,232,540,236));
+   AstralUI.Board(new Rect(330,206,620,288));
    int c=Mathf.Clamp(chapter,1,Campaign.Chapters);
-   Text(390,258,500,24,$"CHAPTER {c:00}",AS(smallC,AstralUI.Cyan));
-   Text(390,284,500,56,Titles[c-1],AS(titleC,AstralUI.GoldBright));
-   Text(390,340,500,24,Realms[Mathf.Clamp(Campaign.RealmFor(c),0,Realms.Length-1)],AS(tinyC,AstralUI.Silver));
-   AstralUI.Rule(new Rect(470,372,340,14));
-   Text(390,396,500,26,"Entering the realm...",AS(smallC,AstralUI.Ivory));
+   Text(350,230,580,24,$"CHAPTER {c:00}",AS(smallC,AstralUI.Cyan));
+   Text(350,256,580,54,Titles[c-1],AS(titleC,AstralUI.GoldBright));
+   Text(350,312,580,22,Realms[Mathf.Clamp(Campaign.RealmFor(c),0,Realms.Length-1)],AS(tinyC,AstralUI.Silver));
+   AstralUI.Rule(new Rect(440,342,400,12));
+   float frac=IsLoadingChapter?Mathf.Clamp01(LoadingProgress):0.65f;
+   HudMeter(new Rect(390,366,500,14),frac,AstralUI.Cyan);
+   Text(350,388,580,24,IsLoadingChapter?LoadingStage:"Entering the realm...",AS(smallC,AstralUI.Ivory));
+   if(!string.IsNullOrEmpty(LoadingTip))Text(360,418,560,48,LoadingTip,AS(tinyC,AstralUI.Silver));
   }
   GUIStyle languageStyle;GUIStyle LanguageStyle=>languageStyle??=new GUIStyle(smallC){font=GameLanguage.ArabicFont};
 
@@ -46,6 +49,11 @@ namespace LostRealms {
    Text(x+28,y,90,22,TotalStars()+"/"+Campaign.Stars,AS(tinyC,AstralUI.Ivory,TextAnchor.MiddleLeft));
   }
 
+  readonly Texture2D[] astralJourneyIcons=new Texture2D[3];
+  readonly string[] astralJourneyValues=new string[3];
+  static readonly string[] AstralSanctuaryTabs={"BLESSINGS","COLLECTIONS","SETTINGS"};
+  static readonly string[] AstralGraphicsTiers={"LOW","BALANCED","HIGH","ULTRA"};
+
   // Title: a framed card over the key art (open-world "Astral Sanctum" title layout).
   void AstralMainMenu(){
    LanguageButton();
@@ -58,15 +66,18 @@ namespace LostRealms {
    AstralUI.Recess(new Rect(792,256,380,40));
    float x=808;
    Text(x,265,120,22,$"{Save.unlocked}/{Campaign.Chapters} CHAPTERS",AS(tinyC,AstralUI.Silver,TextAnchor.MiddleLeft));x+=128;
-   var icons=new[]{iconStar,iconCoin,iconGem};var values=new[]{TotalStars().ToString(),Save.coins.ToString(),Save.gems.ToString()};
+   astralJourneyIcons[0]=iconStar;astralJourneyIcons[1]=iconCoin;astralJourneyIcons[2]=iconGem;
+   astralJourneyValues[0]=TotalStars().ToString();astralJourneyValues[1]=Save.coins.ToString();astralJourneyValues[2]=Save.gems.ToString();
    for(int i=0;i<3;i++){
-    if(icons[i])GUI.DrawTexture(new Rect(x,265,22,22),icons[i],ScaleMode.ScaleToFit);
-    Text(x+26,265,58,22,values[i],AS(tinyC,i==2?AstralUI.Cyan:AstralUI.GoldBright,TextAnchor.MiddleLeft));x+=80;
+    if(astralJourneyIcons[i])GUI.DrawTexture(new Rect(x,265,22,22),astralJourneyIcons[i],ScaleMode.ScaleToFit);
+    Text(x+26,265,58,22,astralJourneyValues[i],AS(tinyC,i==2?AstralUI.Cyan:AstralUI.GoldBright,TextAnchor.MiddleLeft));x+=80;
    }
    if(MenuButton(new Rect(800,314,364,58),"CONTINUE JOURNEY",primary:true))RequestChapter(Save.unlocked);
    if(MenuButton(new Rect(800,384,364,50),"REALM ATLAS"))Screen=GameScreen.Map;
-   if(MenuButton(new Rect(800,444,364,50),"SANCTUARY"))Screen=GameScreen.Settings;
-   if(MenuButton(new Rect(800,504,364,50),"NEW JOURNEY")){Save=new Progress();Save.equippedWeapon=-1;Persist();Sound("upgrade");RequestChapter(1);}
+   if(MenuButton(new Rect(800,444,178,50),"SANCTUARY"))Screen=GameScreen.Settings;
+   if(MenuButton(new Rect(986,444,178,50),"3D HUB"))EnterSanctumHub();
+   if(MenuButton(new Rect(800,504,178,50),"ENDGAME"))OpenEndgame(0);
+   if(MenuButton(new Rect(986,504,178,50),"NEW JOURNEY"))RequestNewJourney();
    DeveloperModeButton(new Rect(800,566,364,44));
    if(!string.IsNullOrEmpty(ChapterLoadError))Text(60,550,640,48,ChapterLoadError,AS(smallC,AstralUI.Cinnabar,TextAnchor.MiddleLeft));
    AstralUI.Recess(new Rect(60,606,600,38));
@@ -78,12 +89,12 @@ namespace LostRealms {
   // Astral Sanctum Sanctuary. Every purchase and toggle keeps the exact rules of the previous single-page layout.
   void AstralSanctuary(){
    AstralUI.Board(new Rect(60,58,1160,632));LanguageButton();
-   Text(100,74,520,46,"Sanctuary",AS(title,AstralUI.GoldBright,TextAnchor.MiddleLeft));
-   AstralCurrency(new Rect(650,78,380,40));
+   Text(100,74,340,46,"Sanctuary",AS(title,AstralUI.GoldBright,TextAnchor.MiddleLeft));
+   if(MenuButton(new Rect(454,78,176,40),"ENTER 3D HUB",smallBtn:true,st:tinyC))EnterSanctumHub();
+   AstralCurrency(new Rect(644,78,388,40));
    if(MenuButton(new Rect(1046,78,140,40),"BACK"))Screen=GameScreen.Menu;
    AstralUI.Rule(new Rect(100,126,1080,12));
-   string[] tabs={"BLESSINGS","COLLECTIONS","SETTINGS"};
-   for(int i=0;i<3;i++)if(AstralTab(new Rect(100,158+i*62,220,50),tabs[i],sanctuaryTab==i)){sanctuaryTab=i;Sound("power_select");}
+   for(int i=0;i<3;i++)if(AstralTab(new Rect(100,158+i*62,220,50),AstralSanctuaryTabs[i],sanctuaryTab==i)){sanctuaryTab=i;Sound("power_select");}
    Box(new Rect(346,152,1,516),AstralUI.GoldHairline);
    if(sanctuaryTab==0)AstralBlessings();else if(sanctuaryTab==1)AstralCollections();else AstralSettings();
   }
@@ -117,7 +128,9 @@ namespace LostRealms {
     ($"BESTIARY ({Codex.Discovered(Save)}/{Codex.Kinds})","Creatures of the realms",()=>{showCodex=true;codexPage=0;codexReturn=GameScreen.Settings;}),
     ($"ACHIEVEMENTS ({Codex.UnlockedCount(Save)}/{Codex.All.Length})","Deeds and rewards",()=>{showAchievements=true;achievementsPage=0;achievementsReturn=GameScreen.Settings;}),
     ("MASTERY & RELICS","Shape your build",()=>OpenBuild()),
+    ("FORGE & LOADOUTS","Temper blades, runes & presets",()=>OpenBuild(3)),
     ("LYRA / WAYFINDER QUEST","The wayfinder's commission",()=>OpenBuild(2)),
+    ("RIFT & PANTHEON","Endless spire, vows & medals",()=>OpenEndgame(0)),
    };
    for(int i=0;i<items.Length;i++){
     float x=374+(i%3)*272,y=160+(i/3)*126;Rect r=new Rect(x,y,262,112);
@@ -127,22 +140,101 @@ namespace LostRealms {
     if(GUI.Button(r,GUIContent.none,GUIStyle.none)){items[i].open();Sound("power_select");}
    }
   }
+  static readonly string[] AstralSettingsTabs={"GENERAL","DISPLAY","CONTROLS","ACCESSIBILITY"};
+  static readonly string[] DisplayModeNames={"BORDERLESS","FULLSCREEN","WINDOWED"};
   void AstralSettings(){
-   Text(374,150,806,26,"GRAPHICS QUALITY",AS(smallC,AstralUI.GoldWarm));
-   string[] tiers={"LOW","BALANCED","HIGH","ULTRA"};
-   for(int i=0;i<4;i++)if(AstralTab(new Rect(398+i*196,184,180,46),tiers[i],(int)RealmGraphics.Current==i)){Save.graphicsTier=i;Save.postFx=i!=0;RealmGraphics.Apply(i);Persist();Sound("power_select");}
-   AstralUI.Rule(new Rect(470,246,612,12));
-   Text(374,264,806,26,"AUDIO & FEEL",AS(smallC,AstralUI.GoldWarm));
-   if(AstralTab(new Rect(398,298,250,46),"MUSIC: "+(Save.music?"ON":"OFF"),Save.music)){Save.music=!Save.music;Persist();}
-   if(AstralTab(new Rect(664,298,250,46),"SOUND: "+(Save.sound?"ON":"OFF"),Save.sound)){Save.sound=!Save.sound;Persist();}
-   if(AstralTab(new Rect(930,298,230,46),"HAPTICS: "+(Save.haptics?"ON":"OFF"),Save.haptics)){Save.haptics=!Save.haptics;Persist();}
-   if(AstralTab(new Rect(398,356,250,46),"SCREEN SHAKE: "+(Save.shake?"ON":"OFF"),Save.shake)){Save.shake=!Save.shake;Persist();}
-   if(AstralTab(new Rect(664,356,250,46),"TARGET LOCK: "+(Save.softLock?"ON":"OFF"),Save.softLock)){Save.softLock=!Save.softLock;Persist();}
-   AstralUI.Rule(new Rect(470,418,612,12));
-   Text(374,436,806,26,"LANGUAGE",AS(smallC,AstralUI.GoldWarm));
-   if(AstralTab(new Rect(530,470,250,46),"English",!GameLanguage.IsArabic)&&GameLanguage.IsArabic){GameLanguage.SetArabic(false);Sound("power_select");}
-   if(AstralTab(new Rect(796,470,250,46),"العربية",GameLanguage.IsArabic,LanguageStyle)&&!GameLanguage.IsArabic){GameLanguage.SetArabic(true);Sound("power_select");}
-   DeveloperModeButton(new Rect(580,600,412,44));
+   for(int t=0;t<4;t++){
+    if(AstralTab(new Rect(374+t*204,146,196,36),AstralSettingsTabs[t],settingsSubTab==t)){
+     settingsSubTab=t;rebindingAction=-1;Sound("power_select");
+    }
+   }
+   AstralUI.Rule(new Rect(374,188,806,8));
+   if(settingsSubTab==0){
+    Text(374,198,806,22,"GRAPHICS QUALITY",AS(smallC,AstralUI.GoldWarm));
+    for(int i=0;i<4;i++)if(AstralTab(new Rect(398+i*196,224,180,42),AstralGraphicsTiers[i],(int)RealmGraphics.Current==i)){Save.graphicsTier=i;Save.postFx=i!=0;RealmGraphics.Apply(i);Persist();Sound("power_select");}
+    AstralUI.Rule(new Rect(470,272,612,10));
+    Text(374,284,806,22,"AUDIO & FEEL",AS(smallC,AstralUI.GoldWarm));
+    if(AstralTab(new Rect(398,312,180,40),"MUSIC: "+(Save.music?"ON":"OFF"),Save.music)){Save.music=!Save.music;Persist();}
+    if(AstralTab(new Rect(588,312,180,40),"SOUND: "+(Save.sound?"ON":"OFF"),Save.sound)){Save.sound=!Save.sound;Persist();}
+    if(AstralTab(new Rect(778,312,185,40),"HAPTICS: "+(Save.haptics?"ON":"OFF"),Save.haptics)){Save.haptics=!Save.haptics;Persist();}
+    if(AstralTab(new Rect(973,312,187,40),"LOCK: "+(Save.softLock?"ON":"OFF"),Save.softLock)){Save.softLock=!Save.softLock;Persist();}
+    if(AstralTab(new Rect(398,358,180,38),"MASTER "+Mathf.RoundToInt(Save.masterVolume*100f)+"%",Save.masterVolume>0f)){Save.masterVolume=NextVolumeStep(Save.masterVolume);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(588,358,180,38),"MUSIC "+Mathf.RoundToInt(Save.musicVolume*100f)+"%",Save.musicVolume>0f)){Save.musicVolume=NextVolumeStep(Save.musicVolume);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(778,358,185,38),"SFX "+Mathf.RoundToInt(Save.sfxVolume*100f)+"%",Save.sfxVolume>0f)){Save.sfxVolume=NextVolumeStep(Save.sfxVolume);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(973,358,187,38),"AMB "+Mathf.RoundToInt(Save.ambienceVolume*100f)+"%",Save.ambienceVolume>0f)){Save.ambienceVolume=NextVolumeStep(Save.ambienceVolume);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(588,402,375,36),"SCREEN SHAKE: "+(Save.shake?"ON":"OFF"),Save.shake)){Save.shake=!Save.shake;Persist();}
+    AstralUI.Rule(new Rect(470,444,612,10));
+    Text(374,456,806,22,"LANGUAGE",AS(smallC,AstralUI.GoldWarm));
+    if(AstralTab(new Rect(530,484,250,42),"English",!GameLanguage.IsArabic)&&GameLanguage.IsArabic){GameLanguage.SetArabic(false);Sound("power_select");}
+    if(AstralTab(new Rect(796,484,250,42),"العربية",GameLanguage.IsArabic,LanguageStyle)&&!GameLanguage.IsArabic){GameLanguage.SetArabic(true);Sound("power_select");}
+    if(AstralTab(new Rect(398,538,260,40),$"DIFFICULTY: {EndgameSystem.DifficultyName(EndgameSystem.EffectiveDifficulty(Save))}",Save.difficultyTier!=1)){
+     int maxTier=EndgameSystem.IsAscendedUnlocked(Save)?3:2;
+     Save.difficultyTier=(Save.difficultyTier+1)%(maxTier+1);
+     Persist();Sound("power_select");
+    }
+    if(AstralTab(new Rect(668,538,160,40),$"SAVE SLOT {ActiveSaveSlot+1}/3",true)){
+     SwitchSaveSlot((ActiveSaveSlot+1)%AtomicSaveStore.SlotCount);
+     Sound("power_select");
+    }
+    var consent=PlatformServices.Consent.State;
+    string cLabel=consent==ConsentState.Personalized?"ADS: PERSONAL":consent==ConsentState.NonPersonalized?"ADS: BASIC":"ADS: SET PRIVACY";
+    if(AstralTab(new Rect(838,538,166,40),cLabel,consent!=ConsentState.Unknown)){
+     var next=consent==ConsentState.Personalized?ConsentState.NonPersonalized:ConsentState.Personalized;
+     PlatformServices.Consent.SetConsent(next);Sound("power_select");
+    }
+    bool sup=Save.supporterPackOwned;
+    if(AstralTab(new Rect(1012,538,148,40),sup?"CROWN OWNED":"SUPPORTER $2.99",sup)){
+     if(!sup)PlatformServices.Store.Purchase(LocalStoreService.SupporterSku,ok=>{if(ok){Save.supporterPackOwned=true;Save.gems+=150;Persist();Sound("upgrade");Tell("Supporter Crown unlocked! Ads removed + 150 Gems",4f);}});
+    }
+    DeveloperModeButton(new Rect(580,598,412,44));
+   }else if(settingsSubTab==1){
+    Text(374,202,806,24,"DISPLAY & CAMERA",AS(smallC,AstralUI.GoldWarm));
+    if(AstralTab(new Rect(398,236,370,44),"DISPLAY: "+DisplayModeNames[Mathf.Clamp(Save.displayMode,0,2)],true)){Save.displayMode=(Save.displayMode+1)%3;ApplyDisplaySettings();Persist();Sound("power_select");}
+    if(AstralTab(new Rect(788,236,370,44),"VSYNC: "+(Save.vsync?"ON":"OFF"),Save.vsync)){Save.vsync=!Save.vsync;ApplyDisplaySettings();Persist();Sound("power_select");}
+    if(AstralTab(new Rect(398,296,170,42),"FOV -",false)){Save.cameraFov=Mathf.Clamp(Save.cameraFov-3f,50f,75f);Persist();Sound("power_select");}
+    AstralUI.Card(new Rect(578,296,400,42),false);
+    Text(578,303,400,28,$"CAMERA FOV: {Mathf.RoundToInt(Save.cameraFov)}°",AS(smallC,AstralUI.Ivory));
+    if(AstralTab(new Rect(988,296,170,42),"FOV +",false)){Save.cameraFov=Mathf.Clamp(Save.cameraFov+3f,50f,75f);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(398,352,170,42),"SENS -",false)){Save.cameraSensitivity=Mathf.Clamp(Save.cameraSensitivity-.25f,.5f,2f);Persist();Sound("power_select");}
+    AstralUI.Card(new Rect(578,352,400,42),false);
+    Text(578,359,400,28,$"CAMERA SENSITIVITY: {Save.cameraSensitivity:0.00}×",AS(smallC,AstralUI.Ivory));
+    if(AstralTab(new Rect(988,352,170,42),"SENS +",false)){Save.cameraSensitivity=Mathf.Clamp(Save.cameraSensitivity+.25f,.5f,2f);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(398,410,370,44),"FREE MOUSE LOOK: "+(Save.freeMouseLook?"ON":"OFF"),Save.freeMouseLook)){Save.freeMouseLook=!Save.freeMouseLook;Persist();Sound("power_select");}
+    AstralUI.Card(new Rect(788,410,370,44),false);
+    Text(796,418,354,28,"VIEWPORT: 1280×720 SAFE SCALE",AS(tinyC,AstralUI.Silver));
+   }else if(settingsSubTab==2){
+    Text(374,198,806,22,$"ACTIVE INPUT: {InputBindings.ActiveDevice.ToString().ToUpper()}  •  CLICK ANY ACTION TO REBIND",AS(tinyC,AstralUI.GoldWarm));
+    if(AstralTab(new Rect(398,224,220,38),"RESET KEYS",false)){InputBindings.ResetDefaults(Save);rebindingAction=-1;Persist();Sound("power_select");}
+    if(AstralTab(new Rect(634,224,524,38),"CUSTOMIZE TOUCH HUD LAYOUT",showTouchCustomizer)){showTouchCustomizer=true;rebindingAction=-1;Sound("power_select");}
+    for(int i=0;i<InputBindings.ActionCount;i++){
+     var act=(GameAction)i;
+     int col=i/5,row=i%5;
+     Rect br=new Rect(398+col*390,274+row*54,370,46);
+     string keyStr=rebindingAction==i?"PRESS KEY (ESC CANCEL)...":InputBindings.Prompt(act,Save,InputDeviceKind.Keyboard);
+     if(AstralTab(br,$"{InputBindings.ActionLabel(act)}: {keyStr}",rebindingAction==i)){
+      rebindingAction=rebindingAction==i?-1:i;
+      Sound("power_select");
+     }
+    }
+    Text(398,554,760,24,"Gamepads (Xbox / PlayStation) bind automatically: LB/RB element, R3 lock-on, Back map.",AS(tinyC,AstralUI.Silver));
+   }else{
+    Text(374,200,806,24,"COLORBLIND PALETTE & COMBAT ACCESSIBILITY",AS(smallC,AstralUI.GoldWarm));
+    if(AstralTab(new Rect(398,232,760,44),$"COLORBLIND MODE: {AccessibilityUi.ModeName(Save.colorblindMode)}",Save.colorblindMode>0)){Save.colorblindMode=(Save.colorblindMode+1)%4;Persist();Sound("power_select");}
+    for(int el=0;el<3;el++){
+     Rect sw=new Rect(398+el*258,284,244,36);
+     AstralUI.Card(sw,false);
+     Box(new Rect(sw.x+10,sw.y+8,22,20),AccessibilityUi.ElementColor(el));
+     Text(sw.x+38,sw.y+6,196,24,AccessibilityUi.ElementLabel(el),AS(tinyC,AstralUI.Ivory,TextAnchor.MiddleLeft));
+    }
+    if(AstralTab(new Rect(398,334,170,42),"TEXT -",false)){Save.uiTextScale=Mathf.Clamp(Save.uiTextScale-.1f,.9f,1.3f);Persist();Sound("power_select");}
+    AstralUI.Card(new Rect(578,334,400,42),false);
+    Text(578,341,400,28,$"UI TEXT SCALE: {Mathf.RoundToInt(Save.uiTextScale*100f)}%",AS(smallC,AstralUI.Ivory));
+    if(AstralTab(new Rect(988,334,170,42),"TEXT +",false)){Save.uiTextScale=Mathf.Clamp(Save.uiTextScale+.1f,.9f,1.3f);Persist();Sound("power_select");}
+    if(AstralTab(new Rect(398,392,370,44),"REDUCED FLASH: "+(Save.reducedFlash?"ON":"OFF"),Save.reducedFlash)){Save.reducedFlash=!Save.reducedFlash;Persist();Sound("power_select");}
+    if(AstralTab(new Rect(788,392,370,44),"VISUAL SOUND CUES: "+(Save.visualSoundCues?"ON":"OFF"),Save.visualSoundCues)){Save.visualSoundCues=!Save.visualSoundCues;Persist();Sound("power_select");}
+    if(AstralTab(new Rect(398,448,370,44),"AUTO-COMBO HOLD: "+(Save.autoCombo?"ON":"OFF"),Save.autoCombo)){Save.autoCombo=!Save.autoCombo;Persist();Sound("power_select");}
+    if(AstralTab(new Rect(788,448,370,44),"PARRY ASSIST: "+(Save.parryAssist?"ON":"OFF"),Save.parryAssist)){Save.parryAssist=!Save.parryAssist;Persist();Sound("power_select");}
+   }
   }
  }
 }

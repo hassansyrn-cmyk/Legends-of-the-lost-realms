@@ -23,7 +23,7 @@ if(realm<0||realm>3)realm=0;
     if(byRealm[realm])return byRealm[realm];
     var texture=Resources.Load<Texture2D>(realm==2?"Props/Textures/Nature_snow":realm==1?"Props/Textures/Desert_palette":realm==3?"Props/Textures/Ember_palette":"Props/Textures/Nature_basecolor");
    if(!texture)return null;
-   var material=new Material(Shader.Find("Standard")){name="Realm nature "+realm,color=Color.white};
+   var material=new Material(Shader.Find("Standard")){name="Realm nature "+realm,color=Color.white,enableInstancing=true};
    material.mainTexture=texture;material.SetFloat("_Metallic",0f);material.SetFloat("_Glossiness",.18f);
    byRealm[realm]=material;return material;
   }
@@ -49,7 +49,7 @@ static readonly Material[] villageByRealm=new Material[4];
     if(villageByRealm[realm])return villageByRealm[realm];
     var texture=Resources.Load<Texture2D>("Props/Textures/rpgpp_lt_tex_a");
     if(!texture)return null;
-    var material=new Material(Shader.Find("Standard")){name="Village atlas "+realm};
+    var material=new Material(Shader.Find("Standard")){name="Village atlas "+realm,enableInstancing=true};
     material.mainTexture=texture;material.SetFloat("_Metallic",0f);material.SetFloat("_Glossiness",.18f);
     material.color=realm==0?new Color(.92f,.95f,.88f):realm==1?new Color(1f,.85f,.62f):realm==2?new Color(.72f,.82f,1f):new Color(.6f,.42f,.36f);
    villageByRealm[realm]=material;return material;
@@ -66,7 +66,7 @@ static readonly Material[] villageByRealm=new Material[4];
    if(windy.TryGetValue(source,out var m)&&m)return m;
    if(!windShader)windShader=Resources.Load<Shader>("Shaders/FoliageWind");
    if(!windShader||!windShader.isSupported)return source;
-   m=new Material(windShader){name=source.name+" (wind)",mainTexture=source.mainTexture,color=source.color};
+   m=new Material(windShader){name=source.name+" (wind)",mainTexture=source.mainTexture,color=source.color,enableInstancing=true};
    m.SetFloat("_Glossiness",.18f);
    // Calm Verdant air, a dry Dunes breeze, cold Frozen gusts, still Emberfall heat; the shared prop materials only
    // cover realms 0-3 (later realms reuse them), so this stays a gentle default there.
@@ -182,7 +182,7 @@ static void PlaceVillage(Transform island,int realm,float width,float length,Sys
       var n=t.name;
       if(n.StartsWith("Prop ",System.StringComparison.Ordinal)||n.StartsWith("Breakable",System.StringComparison.Ordinal)||n.StartsWith("Pushable",System.StringComparison.Ordinal)||n.StartsWith("Adventure ",System.StringComparison.Ordinal)||n.StartsWith("Crypt ",System.StringComparison.Ordinal)||n.StartsWith("Optional trial",System.StringComparison.Ordinal)||n.StartsWith("Gate key",System.StringComparison.Ordinal)||n.StartsWith("Hidden supply",System.StringComparison.Ordinal)||n.StartsWith("Watchkeeper",System.StringComparison.Ordinal)||n.StartsWith("Checkpoint",System.StringComparison.Ordinal)||n=="SolidCollider"||n.StartsWith("PuzzleModel",System.StringComparison.Ordinal))return false;
       if(t.GetComponent<Enemy>()||t.GetComponent<RealmHeal>()||t.GetComponent<RealmAether>()||t.GetComponent<WeaponDrop>())return false;
-      if(t.GetComponent<SawTrap>()||t.GetComponent<FloorBladeTrap>()||t.GetComponent<SpikeTrap>()||t.GetComponent<PendulumTrap>()||t.GetComponent<FireGeyser>()||t.GetComponent<CrusherPillar>()||t.GetComponent<DartTurret>()||t.GetComponent<RollingBoulder>()||t.GetComponent<WindVent>()||t.GetComponent<FlameBrazier>()||t.GetComponent<FrostTotem>()||t.GetComponent<SerpentStatue>())return false;
+      if(t.GetComponent<SawTrap>()||t.GetComponent<FloorBladeTrap>()||t.GetComponent<SpikeTrap>()||t.GetComponent<PendulumTrap>()||t.GetComponent<FireGeyser>()||t.GetComponent<CrusherPillar>()||t.GetComponent<DartTurret>()||t.GetComponent<RollingBoulder>()||t.GetComponent<WindVent>()||t.GetComponent<FlameBrazier>()||t.GetComponent<FrostTotem>()||t.GetComponent<SerpentStatue>()||t.GetComponent<FireBar>()||t.GetComponent<ArcaneLaser>())return false;
       t=t.parent;
      }
      return t==island;

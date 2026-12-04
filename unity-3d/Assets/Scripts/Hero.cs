@@ -11,10 +11,15 @@ namespace LostRealms {
   const float MaxMoveSpeed=4.8f,GroundResponse=18f,AirResponse=8f,StopResponse=22f;
   public float MoveSpeedMultiplier=1f;
   public float CurrentMoveSpeed=>MaxMoveSpeed*MoveSpeedMultiplier;
-  Vector3 velocity;Vector3 moveWish;float vertical,jumpGrace,dashUntil,dashReady,dodgeVisualUntil,hitUntil,immuneUntil,attackReady,comboUntil,chargeStart,attackBufferUntil,spellUntil;int jumps,combo,airDashes;bool charging,attackBufferCharged,spellCharging,wasGrounded,plunging;float jumpBuffer,spellChargeStart;string attackState="attack_1",hitState="hit",parryState="charged",dodgeVisualState="dodge";
+  Vector3 velocity;Vector3 moveWish;float vertical,jumpGrace,dashUntil,dashReady,dodgeVisualUntil,hitUntil,immuneUntil,attackReady,comboUntil,chargeStart,attackBufferUntil,spellUntil;int jumps,combo,airDashes,airCombo;bool charging,airCharging,attackBufferCharged,spellCharging,wasGrounded,plunging;float jumpBuffer,spellChargeStart,airFloatUntil;string attackState="attack_1",hitState="hit",parryState="charged",dodgeVisualState="dodge";
   float parryUntil,parryReady,counterUntil,pullUntil,stepTimer;Vector3 pullPoint;bool dodgeRewarded,stepAlt;
-  Vector3 platformDisplacement;float hyperArmorUntil,ledgeLostAt;
+  Vector3 platformDisplacement;float hyperArmorUntil,ledgeLostAt,grappleSampleAt;Enemy grappleEnemy;
   bool pendingCharge;int chargeReleaseVersion;
+  bool shadowStepReady;int unarmedHitCounter;
+  public bool Parrying=>RealmGame.I!=null&&RealmGame.I.Elapsed<parryUntil;
+  public bool HasGrappleTarget{get;private set;}
+  public Vector3 GrappleIndicatorPos{get;private set;}
+  public bool GrappleIsCombat{get;private set;}
   public void CarryByPlatform(Vector3 delta){platformDisplacement+=delta;}
   public float VerticalVelocity=>vertical;
   // Heavy weapons (greataxes/hammers) grant hyper-armor during the active
@@ -29,8 +34,12 @@ namespace LostRealms {
   public bool Plunging=>plunging;
   public float EnergyRegenMultiplier=1f;
   public void ApplySkin(SkinDefinition skin,bool reEquipWeapon=true){
-   MoveSpeedMultiplier=skin.SpeedMult;EnergyRegenMultiplier=skin.EnergyRegenMult>0f?skin.EnergyRegenMult:1f;
-   int baseHp=5+(RealmGame.I!=null?RealmGame.I.Save.healthRank:0);
+   var g=RealmGame.I;var save=g!=null?g.Save:null;
+   float speedMult=skin.SpeedMult;
+   if(save!=null&&BuildProgression.HasSet2(save,2))speedMult*=1.10f;
+   if(g!=null&&save!=null&&BuildProgression.HasTierPerk(save,0,3,2,g.CurrentWeapon))speedMult*=1.08f;
+   MoveSpeedMultiplier=speedMult;EnergyRegenMultiplier=skin.EnergyRegenMult>0f?skin.EnergyRegenMult:1f;
+   int baseHp=5+(save!=null?save.healthRank:0)+(save!=null&&BuildProgression.HasSet4(save,3)?2:0);
    int prevMax=MaxHealth;
    MaxHealth=Mathf.Max(1,baseHp+skin.BonusHealth);
    if(prevMax<=0)Health=MaxHealth;
@@ -39,15 +48,17 @@ namespace LostRealms {
     Destroy(Visual.gameObject);
     Visual=null;
    }
-   Visual=CharacterVisual.Create(skin.PrefabName,transform,1.8f,new Color(.25f,.55f,.57f));
-   if(reEquipWeapon&&RealmGame.I&&RealmGame.I.Save.equippedWeapon>=0){
-    EquippedWeapon.Equip(this,(WeaponId)RealmGame.I.Save.equippedWeapon);
+   var visualSkin=save!=null?SkinCatalog.Get(save.VisualSkinIndex):skin;
+   Visual=CharacterVisual.Create(visualSkin.PrefabName,transform,1.8f,new Color(.25f,.55f,.57f));
+   if(reEquipWeapon&&g&&save!=null&&save.equippedWeapon>=0){
+    EquippedWeapon.Equip(this,(WeaponId)save.equippedWeapon);
    }
   }
   void Awake(){
    Controller=gameObject.AddComponent<CharacterController>();Controller.height=1.75f;Controller.radius=.32f;Controller.center=Vector3.up*.9f;Controller.stepOffset=.35f;Controller.slopeLimit=48;Controller.skinWidth=.08f;Controller.minMoveDistance=.001f;
    var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    ApplySkin(skin,false);
+   ContactShadow.Attach(gameObject,1.15f);
   }
   void Start(){if(RealmGame.I&&RealmGame.I.Save.equippedWeapon>=0)EquippedWeapon.Equip(this,(WeaponId)RealmGame.I.Save.equippedWeapon);}
   void Update(){
@@ -81,17 +92,25 @@ namespace LostRealms {
     Visual.transform.localRotation=Quaternion.Slerp(Visual.transform.localRotation,Quaternion.identity,sdt*10f);
    }
 
-   // Attack inputs (taps chain via a short queue so swings link smoothly)
+   // Attack inputs (taps chain via a short queue so swings link smoothly;
+   // airborne taps perform a 3-hit air combo, holds or Down+Attack plunge)
    if(g.AttackPressed){
     if(!Grounded&&!plunging&&transform.position.y>-6f){
-     StartPlunge();
+     if(g.MoveInput.y<-.65f)StartPlunge();
+     else{charging=true;airCharging=true;chargeStart=RealmGame.I.Elapsed;}
     }else{
-     charging=true;chargeStart=RealmGame.I.Elapsed;
+     charging=true;airCharging=false;chargeStart=RealmGame.I.Elapsed;
     }
    }
-   if(charging&&g.AttackReleased){Attack(RealmGame.I.Elapsed-chargeStart>=.38f);charging=false;}
-   if(charging&&RealmGame.I.Elapsed-chargeStart>=.75f){Attack(true);charging=false;}
+   if(charging&&airCharging&&!Grounded&&!plunging){
+    if(g.AttackReleased){charging=false;airCharging=false;if(RealmGame.I.Elapsed-chargeStart>=.28f)StartPlunge();else Attack(false);}
+    else if(RealmGame.I.Elapsed-chargeStart>=.34f){charging=false;airCharging=false;StartPlunge();}
+   }else{
+    if(charging&&g.AttackReleased){Attack(RealmGame.I.Elapsed-chargeStart>=.38f);charging=false;airCharging=false;}
+    if(charging&&RealmGame.I.Elapsed-chargeStart>=.75f){Attack(true);charging=false;airCharging=false;}
+   }
    if(attackBufferUntil>0&&RealmGame.I.Elapsed>=attackReady&&RealmGame.I.Elapsed>=dodgeVisualUntil&&RealmGame.I.Elapsed>=hitUntil){attackBufferUntil=0;Attack(attackBufferCharged);}
+   if(g.Save!=null&&g.Save.autoCombo&&g.AttackHeld&&Grounded&&!charging&&!plunging&&RealmGame.I.Elapsed>=attackReady&&RealmGame.I.Elapsed>=dodgeVisualUntil&&RealmGame.I.Elapsed>=hitUntil){Attack(false);}
    if(g.CastPressed)Cast();
    if(g.ParryPressed)Parry();
    // Spell: tap = bolt, hold (>=.45s) = lobbed AoE. Release or a 1.15s cap fires.
@@ -99,6 +118,11 @@ namespace LostRealms {
    if(spellCharging&&g.SpellReleased){if(RealmGame.I.Elapsed-spellChargeStart>=.45f)LobSpell();else CastSpell();spellCharging=false;}
    if(spellCharging&&RealmGame.I.Elapsed-spellChargeStart>=1.15f){LobSpell();spellCharging=false;}
    if(g.GrapplePressed)TryGrapple();
+   if(Time.unscaledTime>=grappleSampleAt){
+    grappleSampleAt=Time.unscaledTime+.15f;
+    HasGrappleTarget=FindGrappleTarget(out var gp,out grappleEnemy,out var gc);
+    if(HasGrappleTarget){GrappleIndicatorPos=gp;GrappleIsCombat=gc;}
+   }
    if(transform.position.y<-12){Health=0;g.DamageTaken++;g.Defeat();}
 
    // Character Animation state selection with natural speeds
@@ -159,13 +183,14 @@ namespace LostRealms {
    // spikes no longer move Aster farther (the old dt clamp) or make the
    // controller skip collision layers.
    float dt=Time.fixedDeltaTime;
-   // Passive Aether regen (documented design; it had gone missing, so AETHER ranks and outfit regen did
-   // nothing): 12/s base, +4/s per AETHER rank, times the outfit's EnergyRegenMult.
-   if(Health>0)Energy=Mathf.Min(100f,Energy+dt*(12f+4f*g.Save.aetherRank)*EnergyRegenMultiplier);
+   // Passive Aether regen (8/s base, +4/s per AETHER rank, times outfit multiplier;
+   // active combat hits and parries supply the lion's share of Aether tension).
+   float tierRegen=(BuildProgression.HasTierPerk(g.Save,2,3,2,g.CurrentWeapon)?3f:0f)+(BuildProgression.HasTierPerk(g.Save,3,3,2,g.CurrentWeapon)?4f:0f);
+   if(Health>0)Energy=Mathf.Min(100f,Energy+dt*((8f+4f*g.Save.aetherRank)*EnergyRegenMultiplier*FracturedRift.RegenMultiplier()+tierRegen));
    Vector3 wish=moveWish;
 
    // Grounding and Jump Grace (Coyote time)
-   if(Grounded){var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);jumps=0;airDashes=1+Mathf.Min(3,RealmGame.I.Save.moxieRank)+skin.BonusAirDashes;jumpGrace=.14f;if(vertical<0)vertical=-3f;}else jumpGrace-=dt;
+   if(Grounded){var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);jumps=0;airCombo=0;airFloatUntil=0f;airCharging=false;airDashes=1+Mathf.Min(3,RealmGame.I.Save.moxieRank)+skin.BonusAirDashes;jumpGrace=.14f;if(vertical<0)vertical=-3f;}else jumpGrace-=dt;
    jumpBuffer=jumpPressed?.13f:Mathf.Max(0,jumpBuffer-dt);
    if(jumpBuffer>0&&(jumps<2||jumpGrace>0)){
     jumpBuffer=0;
@@ -189,10 +214,11 @@ namespace LostRealms {
    // Variable jump height removed: a tap-vs-hold trim shortened jumps on
    // touch devices (JumpHeld is never true for a tap), breaking island gaps.
 
-   // Dash (one extra allowed per airtime)
-   bool canDodgeCancel=Grounded&&RealmGame.I.Elapsed<attackReady&&RealmGame.I.Elapsed>=attackReady-.35f;
+   // Dash (one extra allowed per airtime; also supports air-dash cancel out of air combo)
+   bool canDodgeCancel=(Grounded||airDashes>0)&&RealmGame.I.Elapsed<attackReady&&RealmGame.I.Elapsed>=attackReady-.35f;
    if(dashPressed&&(RealmGame.I.Elapsed>=dashReady||canDodgeCancel)&&(Grounded||airDashes>0)){
-    if(!Grounded)airDashes--;
+    bool wasAirDash=!Grounded;
+    if(wasAirDash)airDashes--;
     if(canDodgeCancel){dashReady=0;attackReady=RealmGame.I.Elapsed;charging=false;plunging=false;}
     CancelPendingStrikes();lungeUntil=0f;moveDampUntil=0f;attackAnimUntil=0f;specialAnimUntil=0f;castAnimUntil=0f;landUntil=0f;
     dashUntil=RealmGame.I.Elapsed+.22f;dodgeVisualUntil=RealmGame.I.Elapsed+.63f;dashReady=RealmGame.I.Elapsed+.9f;
@@ -202,7 +228,13 @@ namespace LostRealms {
     attackReady=RealmGame.I.Elapsed;charging=false;
     if(wish.sqrMagnitude<.1f)wish=transform.forward;
     wish.y=0;wish.Normalize();
-    velocity=wish*9.5f;velocity.y=0;g.Sound("player_dash");
+    float dashSpeed=(wasAirDash&&BuildProgression.Has(g.Save,16))?11.4f:9.5f;
+    velocity=wish*dashSpeed;velocity.y=0;g.Sound("player_dash");
+    if(wasAirDash&&BuildProgression.HasSet4(g.Save,2)){
+     Pulse.Create(transform.position+Vector3.up*.6f,3.6f,new Color(.35f,1f,.62f),.4f);
+     var galeFoes=g.RentEnemySnapshot();
+     try{for(int gi=0;gi<galeFoes.Count;gi++){var ge=galeFoes[gi];if(!ge||ge.Health<=0)continue;Vector3 gd=ge.transform.position-transform.position;if(Mathf.Abs(gd.y)<3.5f&&gd.sqrMagnitude<=3.6f*3.6f)ge.Hit(1.4f,2,true,gd.normalized);}}finally{g.ReturnEnemySnapshot(galeFoes);}
+    }
     dodgeVisualState=Grounded?"roll":"dodge";
     Visual.Restart(dodgeVisualState);
    }
@@ -232,6 +264,7 @@ namespace LostRealms {
    // Vertical physics with Jump Apex Float. Exactly one Move per fixed step:
    // sub-stepping added extra capsule collision resolutions that jittered.
    float grav=Mathf.Abs(vertical)<2.5f?11f:23f;
+   if(!Grounded&&!plunging&&RealmGame.I.Elapsed<airFloatUntil){grav*=.22f;if(vertical<-1.2f)vertical=-1.2f;}
    vertical-=grav*dt;
    vertical=Mathf.Max(vertical,-20f);
    if(platformDisplacement.y>0f&&vertical<0f)vertical=0f;
@@ -256,19 +289,23 @@ namespace LostRealms {
     stepTimer-=dt;
      if(stepTimer<=0f){
       stepTimer=HorizontalSpeed>3.5f?.32f:.42f;stepAlt=!stepAlt;
-      bool wood=false;
-      if(Physics.Raycast(transform.position+Vector3.up*.25f,Vector3.down,out var gh,1.3f)){
+      var surface=g.Realm==0?RealmAudio.FootstepSurface.Grass:g.Realm==1?RealmAudio.FootstepSurface.Sand:g.Realm==2?RealmAudio.FootstepSurface.Snow:g.Realm==5?RealmAudio.FootstepSurface.Crystal:RealmAudio.FootstepSurface.Stone;
+      if(Physics.Raycast(transform.position+Vector3.up*.25f,Vector3.down,out var gh,1.3f,~(1<<2),QueryTriggerInteraction.Ignore)){
        string hn=gh.collider.name.ToLower();
-       wood=hn.Contains("bridge")||hn.Contains("wood")||hn.Contains("plank");
+       if(hn.Contains("bridge")||hn.Contains("wood")||hn.Contains("plank"))surface=RealmAudio.FootstepSurface.Wood;
+       else if(hn.Contains("crystal")||hn.Contains("astral")||hn.Contains("terrace"))surface=RealmAudio.FootstepSurface.Crystal;
+       else if(hn.Contains("snow")||hn.Contains("ice")||hn.Contains("frost"))surface=RealmAudio.FootstepSurface.Snow;
+       else if(hn.Contains("sand")||hn.Contains("dune"))surface=RealmAudio.FootstepSurface.Sand;
+       else if(hn.Contains("stone")||hn.Contains("crypt")||hn.Contains("deck")||hn.Contains("rock"))surface=RealmAudio.FootstepSurface.Stone;
       }
-      g.Sound(stepAlt?"step":"step2",wood?1.26f:1f);
+      if(g.Audio)g.Audio.PlayFootstep(surface,stepAlt);else g.Sound(stepAlt?"step":"step2",1f);
      }
    }else{stepTimer=.15f;}
    wasGrounded=nowGrounded;
    // Passive Aether regeneration disabled; Aether is restored via Aether Potions and Kill Perks.
   }
 
-  public void Warp(Vector3 p){CancelPendingStrikes();lungeUntil=0f;moveDampUntil=0f;attackAnimUntil=0f;specialAnimUntil=0f;castAnimUntil=0f;landUntil=0f;platformDisplacement=Vector3.zero;Controller.enabled=false;transform.position=p;Controller.enabled=true;vertical=0;velocity=Vector3.zero;jumpBuffer=0;charging=false;plunging=false;dashUntil=0;attackBufferUntil=0;immuneUntil=RealmGame.I.Elapsed+1.2f;parryUntil=0;parryReady=0;counterUntil=0;RealmGame.I.CameraRig.Snap();}
+  public void Warp(Vector3 p){CancelPendingStrikes();lungeUntil=0f;moveDampUntil=0f;attackAnimUntil=0f;specialAnimUntil=0f;castAnimUntil=0f;landUntil=0f;platformDisplacement=Vector3.zero;Controller.enabled=false;transform.position=p;Controller.enabled=true;vertical=0;velocity=Vector3.zero;jumpBuffer=0;charging=false;airCharging=false;airCombo=0;airFloatUntil=0f;plunging=false;dashUntil=0;attackBufferUntil=0;immuneUntil=RealmGame.I.Elapsed+1.2f;parryUntil=0;parryReady=0;counterUntil=0;RealmGame.I.CameraRig.Snap();}
   public void Push(Vector3 p){Controller.enabled=false;transform.position=p;Controller.enabled=true;}
   public void Bounce(float upwardVelocity,Vector3 horizontalImpulse=default){vertical=upwardVelocity;if(horizontalImpulse.sqrMagnitude>.01f)velocity=horizontalImpulse;jumps=1;airDashes=1+Mathf.Min(3,RealmGame.I.Save.moxieRank)+SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0).BonusAirDashes;jumpGrace=0;jumpBuffer=0;Visual.Restart("jump");}
   public void Boost(Vector3 impulse){velocity=Vector3.ClampMagnitude(velocity+impulse,14f);airDashes=Mathf.Max(airDashes,1);}
@@ -281,20 +318,26 @@ namespace LostRealms {
    if(RealmGame.I.Elapsed<parryUntil){ParrySuccess(source);return false;}
    if(RealmGame.I.Elapsed<immuneUntil){if(RealmGame.I.Elapsed<dashUntil)PerfectDodge(source);return false;}
 var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
-    int netDamage=Mathf.Max(1,Mathf.RoundToInt(damage*skin.DamageTakenMult));
+    var g=RealmGame.I;var save=g!=null?g.Save:null;
+    float dmgMult=skin.DamageTakenMult*EndgameSystem.PlayerDamageTakenMult(save);
+    if(Attacking&&save!=null&&BuildProgression.Has(save,11))dmgMult*=.88f;
+    if((HyperArmor||skin.InnateHyperArmor)&&g!=null&&save!=null&&BuildProgression.HasTierPerk(save,1,2,2,g.CurrentWeapon))dmgMult*=.85f;
+    int netDamage=Mathf.Max(1,Mathf.RoundToInt(damage*dmgMult));
     Health=Mathf.Max(0,Health-netDamage);RealmGame.I.DamageTaken+=netDamage;immuneUntil=RealmGame.I.Elapsed+1;
+    CombatStyle.OnPlayerDamaged();
     // Hyper-armor: heavy-weapon swings absorb the hit without flinching or
     // losing ground — the swing commits. Lethal hits always break through.
+    bool canRevive=EndgameSystem.RevivesAllowed(save)&&RealmGame.I.Save.windRank>windUsed;
     bool armored=(HyperArmor||skin.InnateHyperArmor)&&Health>0;
     if(!armored){
      hitUntil=RealmGame.I.Elapsed+.5f;
      CancelPendingStrikes();lungeUntil=0f;moveDampUntil=0f;attackAnimUntil=0f;specialAnimUntil=0f;castAnimUntil=0f;
      Vector3 knock=transform.position-source;knock.y=0;if(knock.sqrMagnitude<.01f)knock=-transform.forward;knock.y=0;velocity=knock.normalized*4.5f;RealmGame.I.Sound("hurt");RealmGame.I.CameraRig.Shake=.18f;RealmGame.I.CameraRig.Kick(knock.normalized,.4f);
-     Visual.Restart(Health<=0&&!(RealmGame.I.Save.windRank>windUsed)?"death":(hitState=HitVariant()));
+     Visual.Restart(Health<=0&&!canRevive?"death":(hitState=HitVariant()));
     }else{
      DamageTip.Show(transform.position+Vector3.up*1.9f,"UNSTOPPABLE",new Color(1f,.82f,.35f));
     }
-    if(Health<=0&&RealmGame.I.Save.windRank>windUsed){windUsed++;Health=Mathf.Max(3,Mathf.RoundToInt(MaxHealth*.45f));Energy=Mathf.Max(Energy,60);immuneUntil=RealmGame.I.Elapsed+2.2f;RealmGame.I.Tell("SECOND WIND — the realm spirit holds you up.",3);RealmGame.I.Sound("respawn");Vfx.Play("ga_vfx_Heal_02",transform.position+Vector3.up*.9f,Quaternion.identity,1f);}
+    if(Health<=0&&canRevive){windUsed++;Health=Mathf.Max(3,Mathf.RoundToInt(MaxHealth*.45f));Energy=Mathf.Max(Energy,60);immuneUntil=RealmGame.I.Elapsed+2.2f;RealmGame.I.Tell("SECOND WIND — the realm spirit holds you up.",3);RealmGame.I.Sound("respawn");Vfx.Play("ga_vfx_Heal_02",transform.position+Vector3.up*.9f,Quaternion.identity,1f);}
     else if(Health<=0)RealmGame.I.Defeat();
     return true;
   }
@@ -357,6 +400,8 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
 
     float reach=(charged?3.4f:2.7f)*weapon.Reach;
     float damage=(charged?3.5f:combo==3?2.5f:1.5f)*weapon.Damage;
+    reach*=BlacksmithSystem.ReachMult(g.Save,weapon.Id);
+    damage*=BlacksmithSystem.DamageMult(g.Save,weapon.Id);
     bool buildRiposte=g.Elapsed<counterUntil;
     if(combo==3&&!charged&&BuildProgression.Perk(g.Save,0,2,weapon))Energy=Mathf.Min(100,Energy+8);
     if(isDashStrike){damage*=1.35f;reach*=1.2f;}
@@ -364,8 +409,9 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     damage*=skin.DamageMult;
     if(combo==3&&!charged)damage*=skin.FinisherDamageMult;
     if(RealmGame.I.Elapsed<counterUntil){
-     damage*=2.2f+RealmGame.I.Save.tempoRank*.25f;
+     damage*=2.6f+RealmGame.I.Save.tempoRank*.30f;
      counterUntil=0;
+     CombatStyle.Record("riposte",18f);
      g.HitStop(.16f,.05f);
      g.CameraRig.Shake=.35f;
      g.CameraRig.Kick(transform.forward,.5f);
@@ -374,6 +420,8 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
      DamageTip.Show(transform.position+Vector3.up*2.2f,"CRITICAL RIPOSTE!",new Color(1f,.92f,.25f));
     }
     damage*=BuildProgression.DamageMultiplier(g.Save,weapon,buildRiposte,combo,false,false);
+    damage*=BuildProgression.ExtraCombatDamageMultiplier(g.Save,weapon,buildRiposte,charged,combo==3&&!charged,false);
+    affinity=WeaponCatalog.EffectiveAffinity(g.Save,weapon);
     int staffElement=WeaponCatalog.ChargedShot(weapon.Id);
     if(charged&&(staffElement>=0||WeaponCatalog.ChargedSlash(weapon.Id)||WeaponCatalog.HasSpecialHold(weapon.Id))){
      pendingCharge=true;int version=++chargeReleaseVersion;
@@ -389,8 +437,9 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     SlashArc.Create(transform.position+Vector3.up*.85f,transform.forward,combo,charged,Power);
     Vfx.Play(Vfx.Slash(Power),transform.position+Vector3.up*.85f+transform.forward*.45f,Quaternion.LookRotation(transform.forward),charged?1.25f:.95f);
 
-   foreach(var e in g.Enemies.ToArray()){
-    if(!e||e.Health<=0)continue;
+   var foeSnap=g.RentEnemySnapshot();
+   try{for(int ei=0;ei<foeSnap.Count;ei++){
+    var e=foeSnap[ei];if(!e||e.Health<=0)continue;
     Vector3 delta=e.transform.position-transform.position;delta.y=0;
     if(delta.magnitude<reach+e.Radius&&Vector3.Dot(transform.forward,delta.normalized)>-.2f){
      float dmg=damage+(g.Save.powerRank*.18f);
@@ -404,10 +453,10 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
       DamageTip.Show(e.transform.position+Vector3.up*(e.Boss?2.4f:1.6f),"BACKSTAB!",new Color(.6f,1f,.55f));
      }
      dmg*=BuildProgression.DamageMultiplier(g.Save,weapon,false,0,delta.magnitude>reach*.62f,Power==e.WeakElement);
-     float priorHealth=e.Health;e.Hit(dmg,Power,false,transform.forward,heavy);
+     float priorHealth=e.Health;e.Hit(dmg,Power,false,transform.forward,heavy||buildRiposte);
      if(charged&&e.Health>0&&e.Health<priorHealth){if(BuildProgression.Has(g.Save,1))e.IgniteRelic();if(BuildProgression.Perk(g.Save,1,1,weapon)&&!e.Boss)e.Stun(.45f);}
     }
-   }
+   }}finally{g.ReturnEnemySnapshot(foeSnap);}
    // The blade also smashes breakable crates/barrels in reach.
    for(int i=BreakableCrate.All.Count-1;i>=0;i--){
     var c=BreakableCrate.All[i];if(!c)continue;
@@ -469,18 +518,19 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    DamageTip.Show(transform.position+Vector3.up*1.8f,"EARTH SHATTER!",elemColor);
    if(Visual.MotionV2Active){landState="land_hard";landUntil=g.Elapsed+.4f;Visual.Restart("land_hard");SwingFx.GroundSlam(transform.position,Power,1.5f);}
    var weapon=g.CurrentWeapon;
-   float pReach=4.8f*weapon.Reach;
-   float pDmg=3.8f*weapon.Damage*(1f+g.Save.arsenalRank*.08f);
-   foreach(var foe in g.Enemies.ToArray()){
-    if(!foe||foe.Health<=0)continue;
+   float pReach=4.8f*weapon.Reach*BlacksmithSystem.ReachMult(g.Save,weapon.Id);
+   float pDmg=3.8f*weapon.Damage*BlacksmithSystem.DamageMult(g.Save,weapon.Id)*(1f+g.Save.arsenalRank*.08f)*BuildProgression.ExtraCombatDamageMultiplier(g.Save,weapon,false,false,true,true);
+   var plungeFoes=g.RentEnemySnapshot();
+   try{for(int fi=0;fi<plungeFoes.Count;fi++){
+    var foe=plungeFoes[fi];if(!foe||foe.Health<=0)continue;
     Vector3 toFoe=foe.transform.position-transform.position;toFoe.y=0;
     if(toFoe.magnitude<pReach+foe.Radius){
      float prior=foe.Health;
      foe.Hit(pDmg,Power,true,toFoe.normalized);
      foe.Stun(.8f);
-     if(UsingCombatV2&&foe.Health<prior){foe.PoiseHit(foe.Boss?3f:6f);AddBurst(Mathf.Min(10f,(prior-foe.Health)*3f));if(foe.Health>0&&!foe.Boss)foe.Launch(toFoe.sqrMagnitude>.01f?toFoe.normalized:transform.forward,7.5f,1.6f);}
+     if(UsingCombatV2&&foe.Health<prior){foe.PoiseHit(foe.Boss?3f:6f*BlacksmithSystem.PoiseMult(g.Save,weapon.Id)*BuildProgression.PoiseMultiplier(g.Save,weapon,foe.Boss));AddBurst(Mathf.Min(10f,(prior-foe.Health)*3f));if(foe.Health>0&&!foe.Boss)foe.Launch(toFoe.sqrMagnitude>.01f?toFoe.normalized:transform.forward,7.5f,1.6f);}
     }
-   }
+   }}finally{g.ReturnEnemySnapshot(plungeFoes);}
    RealmPuzzles.OnBurst(transform.position,pReach*.7f,Power);
    for(int i=BreakableCrate.All.Count-1;i>=0;i--){
     var c=BreakableCrate.All[i];if(!c)continue;
@@ -488,7 +538,8 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     if(d.magnitude<pReach)c.Break();
    }
    if(Power==2){
-    foreach(var pickup in FindObjectsByType<RealmPickup>(FindObjectsSortMode.None)){
+    for(int pi=RealmPickup.Active.Count-1;pi>=0;pi--){
+     var pickup=RealmPickup.Active[pi];
      if(pickup&&Vector3.Distance(transform.position,pickup.transform.position)<14f){
       pickup.transform.position=Vector3.MoveTowards(pickup.transform.position,transform.position+Vector3.up*.8f,18f*Time.deltaTime);
      }
@@ -502,9 +553,13 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    string HitVariant(){int r=Random.Range(0,5);return r==0?"hit":r==1?"hit_2":r==2?"hit_3":r==3?"hit_4":"hit_5";}
    string ParryState(){return WeaponCatalog.AttackStyle(RealmGame.I.CurrentWeapon)=="unarmed"?"charged":"block";}
    void Parry(){
-   float now=RealmGame.I.Elapsed;if(now<parryReady||!Grounded)return;
-   var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
-   parryUntil=now+(.2f+skin.BonusParryWindow);parryReady=now+.55f;
+   float now=RealmGame.I.Elapsed;if(now<parryReady)return;
+   var g=RealmGame.I;
+   var skin=SkinCatalog.Get(g!=null?g.Save.equippedSkin:0);
+   float extraWin=(g!=null&&g.Save!=null&&BuildProgression.HasTierPerk(g.Save,0,2,2,g.CurrentWeapon))?.08f:0f;
+   float assistWin=(g!=null&&g.Save!=null&&g.Save.parryAssist)?.14f:0f;
+   float diffWin=EndgameSystem.ParryWindowDelta(g?.Save);
+   parryUntil=now+Mathf.Max(.10f,.2f+skin.BonusParryWindow+extraWin+assistWin+diffWin);parryReady=now+.55f;
    RealmGame.I.Sound("player_dash");
    Visual.Restart(ParryState());
   }
@@ -514,27 +569,41 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    if(g.Save!=null)g.Save.lifetimeParries++;
    g.HitStop(.14f,.08f);g.CameraRig.Shake=.35f;g.Sound("impact");g.Sound("parry_clang");g.Haptic();
    BuildEffects.PerfectDefense(true);
-   Energy=Mathf.Min(100,Energy+25+RealmGame.I.Save.tempoRank*5);counterUntil=g.Elapsed+1.8f;
+   Energy=Mathf.Min(100,Energy+25+RealmGame.I.Save.tempoRank*5);counterUntil=g.Elapsed+2.4f;
    HitSpark.Burst(transform.position+Vector3.up*.95f,-transform.forward,new Color(1f,.96f,.72f),32);
-   DamageTip.Show(transform.position+Vector3.up*1.95f,"PARRY DEFLECT!",new Color(1f,.94f,.6f));
+   DamageTip.Show(transform.position+Vector3.up*1.95f,"PARRY! RIPOSTE OPEN!",new Color(1f,.94f,.6f));
+   if(!Grounded){
+    AirParries++;airDashes=Mathf.Max(airDashes,1);vertical=Mathf.Max(vertical,4.2f);
+    AddBurst(18f);
+    DamageTip.Show(transform.position+Vector3.up*2.3f,"AIR PARRY!",new Color(.6f,.95f,1f));
+   }
+   for(int bi=EnemyBolt.Active.Count-1;bi>=0;bi--){
+    var bolt=EnemyBolt.Active[bi];
+    if(bolt&&!bolt.Reflected&&Vector3.Distance(transform.position+Vector3.up*.9f,bolt.transform.position)<4.2f)bolt.Deflect(this);
+   }
    var foe=NearestEnemy(source,5.5f);
    if(!foe)foe=NearestEnemy(transform.position,5.5f);
    if(foe){
     Vector3 knockDir=foe.transform.position-transform.position;knockDir.y=0;
     if(knockDir.sqrMagnitude<.01f)knockDir=transform.forward;else knockDir.Normalize();
-    foe.Stun(1.4f);
-    float knockDist=foe.Boss?0.8f:1.85f;
-    foe.PushBack(knockDir,knockDist,0.22f);
-    float riposteDmg=(3.8f+g.CurrentWeapon.Damage*2.2f)*BuildProgression.DamageMultiplier(g.Save,g.CurrentWeapon,true,0,false,false);
-    foe.Hit(riposteDmg,Power,false,knockDir,true);
-    DamageTip.Show(foe.transform.position+Vector3.up*(foe.Boss?2.5f:1.8f),"RIPOSTE!",new Color(1f,.92f,.2f));
+    foe.Stun(1.6f);
+    float knockDist=foe.Boss?.8f:1.85f;
+    foe.PushBack(knockDir,knockDist,.22f);
     Vfx.Play("ga_vfx_Nova_01",foe.transform.position+Vector3.up*1f,Quaternion.identity,foe.Boss?1.4f:.9f);
     g.Sound("blade");
    }
    Visual.Restart(ParryState());
    Vfx.Play("ga_vfx_Shield_01",transform.position+Vector3.up*1f,Quaternion.identity,1.0f);
    OnPerfectDefense(true);
-   if(foe)foe.PoiseHit(foe.Boss?4f:6f);
+   CombatStyle.Record(Grounded?"parry":"air_parry",20f);
+   float poiseHit=(foe&&foe.Boss?5f:7f)+(BuildProgression.Has(g.Save,14)?10f:0f);
+   if(foe)foe.PoiseHit(poiseHit);
+   if(BuildProgression.HasSet2(g.Save,3)){
+    Pulse.Create(transform.position+Vector3.up*.4f,4.5f,new Color(1f,.82f,.32f),.35f);
+    var pFoes=g.RentEnemySnapshot();
+    try{for(int pi=0;pi<pFoes.Count;pi++){var pe=pFoes[pi];if(!pe||pe.Health<=0)continue;if((pe.transform.position-transform.position).sqrMagnitude<=4.5f*4.5f)pe.PoiseHit((pe.Boss?5f:7f)*1.3f);}}finally{g.ReturnEnemySnapshot(pFoes);}
+   }
+   FracturedRift.OnParry(this,foe);
   }
   // A dodge that actually shrugs off a hit during its active i-frame window
   // rewards the player with energy and a counter opening.
@@ -544,9 +613,16 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    if(g.Trial)g.Trial.PerfectDefense();
    if(g.Save!=null)g.Save.lifetimeDodges++;
    BuildEffects.PerfectDefense(false);
-   Energy=Mathf.Min(100,Energy+30);counterUntil=g.Elapsed+1.4f;
+   Energy=Mathf.Min(100,Energy+15);counterUntil=g.Elapsed+1.4f;
    DamageTip.Show(transform.position+Vector3.up*1.95f,"PERFECT DODGE",new Color(.65f,.95f,1f));
+   CombatStyle.Record("dodge",16f);
+   if(BuildProgression.HasCapstone(g.Save,0,g.CurrentWeapon)){
+    shadowStepReady=true;
+    DamageTip.Show(transform.position+Vector3.up*2.3f,"SHADOW STEP READY!",new Color(.75f,.85f,1f));
+   }
+   if(BuildProgression.Has(g.Save,16))AddBurst(8f);
    OnPerfectDefense(false);
+   FracturedRift.OnPerfectDodge(this,source);
   }
   Enemy NearestEnemy(Vector3 source,float range){
    Enemy best=null;float closest=range;
@@ -561,7 +637,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
   void CastSpell(){
    var g=RealmGame.I;
    if(g.Elapsed<spellUntil)return;
-   float cost=BuildProgression.SpellCost(g.Save,g.CurrentWeapon,15f,!Grounded&&jumps>=2);
+   float cost=BuildProgression.SpellCost(g.Save,g.CurrentWeapon,15f,!Grounded&&jumps>=2)*FracturedRift.SpellCostMultiplier();
    if(Energy<cost){g.Sound("power_fail");g.Tell("Wait for your energy to recharge.");spellUntil=g.Elapsed+.3f;return;}
    Energy-=cost;spellUntil=g.Elapsed+.8f;
    g.Sound(Power==0?"ember_cast":Power==1?"frost_cast":"gale_cast");
@@ -575,7 +651,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
   void LobSpell(){
    var g=RealmGame.I;
    if(g.Elapsed<spellUntil)return;
-   float cost=BuildProgression.SpellCost(g.Save,g.CurrentWeapon,20f,!Grounded&&jumps>=2);
+   float cost=BuildProgression.SpellCost(g.Save,g.CurrentWeapon,20f,!Grounded&&jumps>=2)*FracturedRift.SpellCostMultiplier();
    if(Energy<cost){g.Sound("power_fail");g.Tell("Wait for your energy to recharge.");spellUntil=g.Elapsed+.3f;return;}
    Energy-=cost;spellUntil=g.Elapsed+.95f;
    g.Sound(Power==0?"ember_cast":Power==1?"frost_cast":"gale_cast");
@@ -585,17 +661,61 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    Vfx.Play("ga_vfx_MuzzleFlash_01",origin,Quaternion.LookRotation(dir),1f);
    SpellBolt.Create(origin,dir,Power,true);
   }
-  // Grapple: hooks the next route island ahead and pulls Aster toward it.
-  void TryGrapple(){
-   var g=RealmGame.I;if(g==null||g.World==null||g.World.Route==null)return;
-   Vector3 p=transform.position;Vector3 best=Vector3.zero;float bestScore=float.MaxValue;bool found=false;
-   foreach(var node in g.NavigationRoute){
-    float dz=node.z-p.z;if(dz<1.5f)continue;float d=Vector3.Distance(node,p);if(d>20f)continue;
-    if(d<bestScore){bestScore=d;best=node;found=true;}
+  // Grapple 2.0: 360-degree world route anchors + combat grapple (zips to
+  // staggered/airborne foes or yanks shielded foes off-balance).
+  public bool FindGrappleTarget(out Vector3 point,out Enemy foe,out bool isCombat){
+   point=Vector3.zero;foe=null;isCombat=false;
+   var g=RealmGame.I;if(g==null)return false;
+   Vector3 p=transform.position;Vector3 fwd=transform.forward;fwd.y=0;
+   if(fwd.sqrMagnitude<.01f)fwd=Vector3.forward;else fwd.Normalize();
+   // Combat grapple: hard/soft lock or exposed/flying/shielded foe in range
+   Enemy lockT=SoftLock.Target;
+   float bestCombat=float.MaxValue;
+   if(lockT&&lockT.Health>0&&lockT.gameObject.activeInHierarchy){
+    float d=Vector3.Distance(p,lockT.transform.position);
+    if(d>=3.8f&&d<=18f){foe=lockT;point=lockT.transform.position+Vector3.up*1.15f;isCombat=true;return true;}
    }
-   if(!found)return;
-   pullPoint=best+Vector3.up*1.4f;pullUntil=g.Elapsed+.5f;
+   foreach(var e in g.Enemies){
+    if(!e||e.Health<=0||!e.gameObject.activeInHierarchy)continue;
+    if(!e.Broken&&!e.Airborne&&e.Kind!=11&&e.Kind!=17&&e.Kind!=5)continue;
+    Vector3 to=e.transform.position-p;float d=to.magnitude;
+    if(d<3.8f||d>17f)continue;
+    to.y=0;float dot=to.sqrMagnitude>.01f?Vector3.Dot(fwd,to.normalized):1f;
+    if(dot<.1f)continue;
+    float s=d*(1.35f-dot*.35f);
+    if(s<bestCombat){bestCombat=s;foe=e;}
+   }
+   if(foe){point=foe.transform.position+Vector3.up*1.15f;isCombat=true;return true;}
+   if(g.World==null||g.World.Route==null)return false;
+   float bestScore=float.MaxValue;bool found=false;
+   foreach(var node in g.NavigationRoute){
+    Vector3 to=node-p;float d=to.magnitude;
+    if(d<3.5f||d>22f)continue;
+    Vector3 flat=new Vector3(to.x,0f,to.z);
+    float dot=flat.sqrMagnitude>.01f?Vector3.Dot(fwd,flat.normalized):1f;
+    // Allow 360-degree grapple targets, preferring where Aster looks
+    float s=d*(dot>.2f?.75f:dot>-.2f?1.05f:1.35f);
+    if(s<bestScore){bestScore=s;point=node+Vector3.up*1.4f;found=true;}
+   }
+   return found;
+  }
+  void TryGrapple(){
+   var g=RealmGame.I;if(!FindGrappleTarget(out var pt,out var targetFoe,out bool combat))return;
+   if(combat&&targetFoe){
+    if(targetFoe.Kind==5&&!targetFoe.Broken){
+     targetFoe.Stun(1.0f);targetFoe.PushBack(transform.position-targetFoe.transform.position,2.2f,.22f);
+     DamageTip.Show(targetFoe.transform.position+Vector3.up*1.8f,"GUARD YANKED!",new Color(.4f,.95f,1f));
+     pullPoint=Vector3.Lerp(transform.position,targetFoe.transform.position,.55f)+Vector3.up*.8f;
+    }else{
+     pullPoint=targetFoe.transform.position+Vector3.up*1.15f;
+    }
+    airDashes=Mathf.Max(airDashes,1);
+   }else{
+    pullPoint=pt;
+   }
+   pullUntil=g.Elapsed+.5f;
    velocity=Vector3.zero;vertical=Mathf.Max(vertical,4f);
+   CombatStyle.Record("grapple",10f);
    g.Sound("player_dash");
    Vfx.Play("ga_vfx_Lightning_02",transform.position+Vector3.up*1f,Quaternion.identity,.7f);
   }
@@ -612,15 +732,17 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    SlashArc.Create(transform.position+Vector3.up*.5f,transform.forward,0,true,Power);
    Vfx.Play(Power==0?"ga_vfx_Flames_01":Power==1?"ga_vfx_Explosion_02":"ga_vfx_Tornado_01",transform.position+Vector3.up*.9f,Quaternion.identity,Power==2?1.3f:.9f);
 
-   foreach(var e in g.Enemies.ToArray())
+   var castFoes=g.RentEnemySnapshot();
+   try{for(int ci=0;ci<castFoes.Count;ci++){var e=castFoes[ci];
     if(e&&e.Health>0&&Vector3.Distance(transform.position,e.transform.position)<6.5f){
-     e.Hit(2.5f+g.Save.powerRank*.5f,Power,true,(e.transform.position-transform.position).normalized);AddBurst(3f);}
+     e.Hit(2.5f+g.Save.powerRank*.5f,Power,true,(e.transform.position-transform.position).normalized);AddBurst(3f);}}}finally{g.ReturnEnemySnapshot(castFoes);}
    RealmPuzzles.OnSpell(transform.position,Power,6.5f);
 
    if(Power==2){
-    foreach(var p in FindObjectsByType<EnemyBolt>())
-     if(Vector3.Distance(transform.position,p.transform.position)<7.5f)Destroy(p.gameObject);
-     vertical=Mathf.Max(vertical,6f);
+    for(int bi=EnemyBolt.Active.Count-1;bi>=0;bi--){var p=EnemyBolt.Active[bi];
+     if(p&&Vector3.Distance(transform.position,p.transform.position)<7.5f)Destroy(p.gameObject);}
+    vertical=Mathf.Max(vertical,6f);
+    FracturedRift.OnGaleImpact(transform.position,this);
    }
   }
   // CharacterController shoves dynamic props (pushable blocks) on contact.
@@ -671,13 +793,13 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    // (ShellFor retained for reference; the Eric pack ships URP shaders which
    // render magenta in this BIRP project, so bolts are code-built only.)
    public static void Create(Vector3 p,Vector3 dir,int power,bool lob=false){
-    var g=RealmGame.I;
-    var go=new GameObject(lob?"Hero lob":"Hero spell");go.transform.SetParent(g.World.transform,false);go.transform.position=p;
+    var g=RealmGame.I;if(!g||!g.SceneRoot)return;
+    var go=new GameObject(lob?"Hero lob":"Hero spell");go.transform.SetParent(g.SceneRoot,false);go.transform.position=p;
     int rank=g.Save.powerRank;
     Color color=ElemColor(power,rank);
     var bolt=go.AddComponent<SpellBolt>();bolt.direction=dir;bolt.power=power;bolt.rank=rank;bolt.lob=lob;
     if(lob){bolt.speed=8.5f;bolt.life=3f;bolt.vy=5.6f;bolt.detonateY=p.y-.2f;}
-    bolt.damage=2.2f+rank*.45f+(lob?.8f:0f);
+    bolt.damage=(2.2f+rank*.45f+(lob?.8f:0f))*BuildProgression.SpellDamageMultiplier(g.Save,g.CurrentWeapon);
     bolt.phase=(spawnCount%100)*0.0628f;spawnCount++;
     bolt.coreBase=.3f*(1f+.18f*rank);
     var coreGo=new GameObject("Spell core");coreGo.transform.SetParent(go.transform,false);
@@ -722,30 +844,38 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     if(lob){
      vy-=20f*Time.deltaTime;
      transform.position+=(direction*speed+Vector3.up*vy)*Time.deltaTime;
-     foreach(var e in g.Enemies.ToArray()){
-      if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
+     var lobFoes=g.RentEnemySnapshot();
+     try{for(int li=0;li<lobFoes.Count;li++){
+      var e=lobFoes[li];if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
       if(new Vector2(d.x,d.z).magnitude<e.Radius+.6f&&Mathf.Abs(d.y)<1.8f){Detonate();return;}
-     }
+     }}finally{g.ReturnEnemySnapshot(lobFoes);}
      if(vy<0f&&transform.position.y<detonateY){Detonate();return;}
     }else{
      transform.position+=direction*step;
      if(RealmPuzzles.OnSpell(transform.position,power,.7f)){KenneyPuff.Burst(transform.position,ElemColor(power,rank),12,1f);Destroy(gameObject);return;}
-     foreach(var e in g.Enemies.ToArray()){
-      if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
+     ExpansionChapter.OnTactileStrike(transform.position,direction,.9f,power);
+     for(int ei=ExplosiveBarrel.All.Count-1;ei>=0;ei--){var b=ExplosiveBarrel.All[ei];if(b&&Vector3.Distance(transform.position,b.transform.position)<1.2f){b.Detonate();Destroy(gameObject);return;}}
+     if(power==2)foreach(var pb in Object.FindObjectsByType<PushableBlock>(FindObjectsSortMode.None))if(pb&&Vector3.Distance(transform.position,pb.transform.position)<1.6f)pb.ApplyGaleImpulse(direction);
+     var boltFoes=g.RentEnemySnapshot();
+     try{for(int bi=0;bi<boltFoes.Count;bi++){
+      var e=boltFoes[bi];if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
       if(new Vector2(d.x,d.z).magnitude<e.Radius+.38f&&Mathf.Abs(d.y)<1.6f){
-       e.Hit(damage,power,true,direction);if(g.Player)g.Player.AddBurst(4f);
+       float prior=e.Health;
+       e.Hit(damage,power,true,direction);
+       if(g.Player&&e.Health<prior)g.Player.NotifySpecialHit(e,prior-e.Health,.9f,false,"spell");
        KenneyPuff.Burst(transform.position,ElemColor(power,rank),10+4*rank,.8f+.35f*rank);
        ImpactMarks.Place(transform.position,1f,ElemColor(power,rank));
+       if(power==2)FracturedRift.OnGaleImpact(transform.position,g.Player);
        Destroy(gameObject);return;
       }
-     }
+     }}finally{g.ReturnEnemySnapshot(boltFoes);}
     }
-    life-=Time.deltaTime;
     if(life<=0){if(lob)Detonate();else Destroy(gameObject);}
    }
    void Detonate(){
     var g=RealmGame.I;
-    for(int i=0;i<g.Enemies.Count;i++){var e=g.Enemies[i];if(!e||e.Health<=0)continue;if(Vector3.Distance(e.transform.position,transform.position)<2.8f)e.Hit(damage,power,true,(e.transform.position-transform.position).normalized);}
+    for(int i=0;i<g.Enemies.Count;i++){var e=g.Enemies[i];if(!e||e.Health<=0)continue;if(Vector3.Distance(e.transform.position,transform.position)<2.8f){float prior=e.Health;e.Hit(damage,power,true,(e.transform.position-transform.position).normalized);if(g.Player&&e.Health<prior)g.Player.NotifySpecialHit(e,prior-e.Health,1.3f,true,"spell");}}
+    if(power==2)FracturedRift.OnGaleImpact(transform.position,g.Player);
     RealmPuzzles.OnBurst(transform.position,2.8f,power);RealmPuzzles.OnSpell(transform.position,power,2.8f);
     Vfx.Play("ga_vfx_Explosion_01",transform.position,Quaternion.identity,1.1f);
     KenneyPuff.Burst(transform.position,ElemColor(power,rank),18,1.4f);
@@ -761,10 +891,10 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    Vector3 dir;float damage,age,outTime=.45f;int power;bool returning;Transform disc,player;
    readonly System.Collections.Generic.Dictionary<Enemy,float> lastHit=new System.Collections.Generic.Dictionary<Enemy,float>();
    public static void Throw(Vector3 p,Vector3 forward,float dmg,int pow){
-    var g=RealmGame.I;if(g==null||g.World==null)return;
+    var g=RealmGame.I;if(g==null||g.SceneRoot==null)return;
     var equipped=g.Player?g.Player.GetComponentInChildren<EquippedWeapon>():null;
     if(!equipped||equipped.Id!=WeaponId.MoonChakram||equipped.InFlight)return;
-    var go=new GameObject("Moon chakram");go.transform.SetParent(g.World.transform,false);go.transform.position=p;
+    var go=new GameObject("Moon chakram");go.transform.SetParent(g.SceneRoot,false);go.transform.position=p;
     var c=go.AddComponent<ChakramProjectile>();c.dir=forward;c.damage=dmg;c.power=pow;c.player=g.Player?g.Player.transform:null;
     var dgo=WeaponCatalog.CreateModel(WeaponId.MoonChakram,go.transform);
     if(!dgo){Destroy(go);return;}
@@ -787,17 +917,20 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
       transform.position=Vector3.MoveTowards(transform.position,equipment.CatchPosition,18f*Time.deltaTime);}
     }
     if(disc)disc.Rotate(0,900f*Time.deltaTime,0);
-    foreach(var e in g.Enemies.ToArray()){
-     if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
+    var discFoes=g.RentEnemySnapshot();
+    try{for(int di=0;di<discFoes.Count;di++){
+     var e=discFoes[di];if(!e||e.Health<=0)continue;Vector3 d=e.transform.position-transform.position;
      if(new Vector2(d.x,d.z).magnitude<e.Radius+.55f&&Mathf.Abs(d.y)<1.8f){
       float last;lastHit.TryGetValue(e,out last);
       if(Time.time-last<.25f)continue;
       lastHit[e]=Time.time;
+      float prior=e.Health;
       e.Hit(damage,power,true,(e.transform.position-transform.position).normalized);
+      if(g.Player&&e.Health<prior)g.Player.NotifySpecialHit(e,prior-e.Health,1f,true,"special");
       HitSpark.Burst(transform.position,d.normalized,new Color(1f,.95f,.7f),8);
       KenneyPuff.Burst(transform.position,new Color(1f,.9f,.6f),6,.6f);
      }
-    }
+    }}finally{g.ReturnEnemySnapshot(discFoes);}
     if(age>3.5f)Destroy(gameObject);
    }
    void OnDestroy(){if(equipment)equipment.EndThrow();}
@@ -1168,7 +1301,10 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
  }
 
  public class SlashArc:MonoBehaviour {
-  float age,duration=.22f;Vector3 initialScale;Material mat;
+  static Material sharedMat;static readonly int ColorId=Shader.PropertyToID("_Color");
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){sharedMat=null;}
+  float age,duration=.22f;Vector3 initialScale;MeshRenderer mr;MaterialPropertyBlock mpb;Mesh ownedMesh;
   public static void Create(Vector3 origin,Vector3 forward,int combo,bool charged,int power){
    var go=new GameObject("SlashArc");
    go.transform.position=origin+forward*.35f;
@@ -1221,12 +1357,13 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    mesh.vertices=verts;mesh.triangles=tris;mesh.colors=colors;mesh.uv=uvs;
    mesh.RecalculateNormals();
    mf.sharedMesh=mesh;
+   arc.ownedMesh=mesh;
 
-   arc.mat=new Material(Shader.Find("Sprites/Default"));
-   mr.sharedMaterial=arc.mat;
+   if(!sharedMat)sharedMat=new Material(Shader.Find("Sprites/Default")){name="SlashArc shared"};
+   mr.sharedMaterial=sharedMat;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;mr.receiveShadows=false;
+   arc.mr=mr;arc.mpb=new MaterialPropertyBlock();
    go.transform.localScale=Vector3.one*.85f;
    arc.initialScale=Vector3.one*.85f;
-
   }
 
   void Update(){
@@ -1234,60 +1371,74 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    age+=Time.deltaTime;
    float p=age/duration;
    transform.localScale=initialScale*(1f+p*.45f);
-   if(mat){
-    Color c=mat.color;
-    c.a=Mathf.Clamp01(1f-p*1.2f);
-    mat.color=c;
+   if(mr&&mpb!=null){
+    mpb.SetColor(ColorId,new Color(1f,1f,1f,Mathf.Clamp01(1f-p*1.2f)));
+    mr.SetPropertyBlock(mpb);
    }
-   if(age>=duration){
-    if(mat)Destroy(mat);
-    Destroy(gameObject);
-   }
+   if(age>=duration)Destroy(gameObject);
   }
+  void OnDestroy(){if(ownedMesh)Destroy(ownedMesh);}
  }
 
  public class HitSpark:MonoBehaviour {
-  Vector3 velocity;float age,duration=.2f;Material mat;
+  static Mesh sparkMesh;static Material sparkMat;static readonly int ColorId=Shader.PropertyToID("_Color");
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){sparkMat=null;}
+  static Mesh CubeMesh(){
+   if(sparkMesh)return sparkMesh;
+   sparkMesh=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+   if(!sparkMesh){var p=GameObject.CreatePrimitive(PrimitiveType.Cube);sparkMesh=p.GetComponent<MeshFilter>().sharedMesh;Destroy(p);}
+   return sparkMesh;
+  }
+  Vector3 velocity;float age,duration=.2f;
   public static void Burst(Vector3 pos,Vector3 dir,Color color,int count=8){
+   if(!sparkMat)sparkMat=new Material(Shader.Find("Sprites/Default")){name="HitSpark shared"};
+   Color c=Color.Lerp(color,Color.white,.45f);
+   var mpb=new MaterialPropertyBlock();mpb.SetColor(ColorId,c);
+   var mesh=CubeMesh();
    for(int i=0;i<count;i++){
-    var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
-    var col=go.GetComponent<Collider>();if(col)Destroy(col);
+    var go=new GameObject("Hit spark");
     go.transform.position=pos;
     go.transform.localScale=new Vector3(.04f,.04f,.18f);
     Vector3 spread=dir+Random.insideUnitSphere*.85f;
+    if(spread.sqrMagnitude<.0001f)spread=Vector3.forward;
     go.transform.rotation=Quaternion.LookRotation(spread);
+    go.AddComponent<MeshFilter>().sharedMesh=mesh;
+    var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=sparkMat;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
+    r.SetPropertyBlock(mpb);
     var spark=go.AddComponent<HitSpark>();
     spark.velocity=spread.normalized*Random.Range(5f,11f);
     spark.duration=Random.Range(.14f,.25f);
-    var r=go.GetComponent<Renderer>();
-    spark.mat=new Material(Shader.Find("Sprites/Default"));
-    spark.mat.color=Color.Lerp(color,Color.white,.45f);
-    r.sharedMaterial=spark.mat;
    }
   }
   void Update(){
    age+=Time.deltaTime;
    transform.position+=velocity*Time.deltaTime;
    transform.localScale*=(1f-Time.deltaTime*3.2f);
-   if(age>=duration){
-    if(mat)Destroy(mat);
-    Destroy(gameObject);
-   }
+   if(age>=duration)Destroy(gameObject);
   }
  }
 
   public class FollowCamera:MonoBehaviour {
    readonly RaycastHit[] obstructionHits=new RaycastHit[32];
-   public Transform Target;public float Yaw,Shake,ZoomBias;Vector3 currentFocus;Vector3 velocity;Vector3 kick;float groundY;float currentDist=8.3f;float distVelocity;bool initialized;float currentFov=58f,fovVelocity;
+   public Transform Target;public float Yaw,Pitch=14f,PitchInput,Shake,ZoomBias;Vector3 currentFocus;Vector3 velocity;Vector3 kick;float groundY;float currentDist=8.3f;float distVelocity;bool initialized;float currentFov=58f,fovVelocity;float pitchIdleTime;Transform cineFocus;float cineUntil,cineDuration;
    // Combat framing (ported from the open world's OpenWorldCamera adaptive framing): with awake foes near Aster the
    // camera eases back a little and slides its focus part of the way toward them, so the fight stays on screen.
    // Sampled 4x a second; guardians frame wider. CombatFraming=false restores the plain follow.
    public static bool CombatFraming=true;
    Vector3 combatShift,combatShiftTarget;float combatPull,combatPullTarget,nextCombatSample;Hero hero;
+   public void ResetBehindPlayer(){if(Target){Yaw=Target.eulerAngles.y;Pitch=14f;pitchIdleTime=0f;}}
+   public void PlayCinematic(Transform focus,float duration){if(RealmGame.Testing||!focus||duration<=0f)return;cineFocus=focus;cineDuration=duration;cineUntil=Time.unscaledTime+duration;}
    void SampleCombat(){
     if(Time.unscaledTime<nextCombatSample)return;nextCombatSample=Time.unscaledTime+.25f;
     combatShiftTarget=Vector3.zero;combatPullTarget=0f;
     var g=RealmGame.I;if(!CombatFraming||!g||g.Screen!=GameScreen.Playing||!Target)return;
+    if(SoftLock.HardLocked&&SoftLock.Target&&SoftLock.Target.Health>0){
+     Vector3 toLock=SoftLock.Target.transform.position-Target.position;toLock.y=0f;
+     combatShiftTarget=Vector3.ClampMagnitude(toLock*.45f,2.8f);
+     combatPullTarget=SoftLock.Target.Boss?2.4f:1.6f;
+     return;
+    }
     Vector3 p=Target.position,sum=Vector3.zero;int n=0;bool boss=false;
     foreach(var e in g.Enemies){
      if(!e||e.Health<=0||!e.gameObject.activeInHierarchy)continue;
@@ -1300,27 +1451,43 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     combatShiftTarget=Vector3.ClampMagnitude(shift,boss?2.2f:1.4f);
     combatPullTarget=boss?2f:Mathf.Min(1.6f,.7f+.3f*n);
    }
-   public void Snap(){combatShift=combatShiftTarget=Vector3.zero;combatPull=combatPullTarget=0f;initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=58f;kick=Vector3.zero;}
+   public void Snap(){combatShift=combatShiftTarget=Vector3.zero;combatPull=combatPullTarget=0f;initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=RealmGame.I!=null?Mathf.Clamp(RealmGame.I.Save.cameraFov,50f,75f):58f;kick=Vector3.zero;Pitch=14f;PitchInput=0f;pitchIdleTime=0f;cineUntil=0f;cineFocus=null;}
    public void Kick(Vector3 dir,float amount){if(RealmGame.I&&!RealmGame.I.Save.shake)return;if(dir.sqrMagnitude>.001f)kick+=dir.normalized*amount;}
    void LateUpdate(){
     if(!Target)return;ZoomBias=Mathf.MoveTowards(ZoomBias,0f,Time.deltaTime*1.4f);kick=Vector3.MoveTowards(kick,Vector3.zero,Time.deltaTime*1.6f);Vector3 targetFocus=Target.position+Vector3.up*1.35f;
-   if(!hero||hero.transform!=Target)hero=Target.GetComponent<Hero>();SampleCombat();
+   if(!hero||hero.transform!=Target)hero=Target.GetComponent<Hero>();
+   if(Mathf.Abs(PitchInput)>.005f){Pitch=Mathf.Clamp(Pitch+PitchInput,-8f,42f);pitchIdleTime=0f;PitchInput=0f;}
+   else{pitchIdleTime+=Time.deltaTime;if(!SoftLock.HardLocked&&pitchIdleTime>1.5f&&hero&&hero.HorizontalSpeed>1.2f)Pitch=Mathf.MoveTowards(Pitch,14f,Time.deltaTime*6f);}
+   if(SoftLock.HardLocked&&SoftLock.Target&&SoftLock.Target.Health>0&&Time.unscaledTime>=cineUntil){
+    Vector3 toL=SoftLock.Target.transform.position-Target.position;toL.y=0;
+    if(toL.sqrMagnitude>.2f){float wantYaw=Mathf.Atan2(toL.x,toL.z)*Mathf.Rad2Deg;Yaw=Mathf.LerpAngle(Yaw,wantYaw,1f-Mathf.Exp(-Time.deltaTime*5.5f));}
+   }
+   SampleCombat();
    combatShift=Vector3.Lerp(combatShift,combatShiftTarget,1-Mathf.Exp(-Time.deltaTime*2.5f));combatPull=Mathf.Lerp(combatPull,combatPullTarget,1-Mathf.Exp(-Time.deltaTime*2f));
    if(!initialized){currentFocus=targetFocus;groundY=Target.position.y;initialized=true;}
    else{if(hero&&hero.Grounded)groundY=Mathf.Lerp(groundY,Target.position.y,Time.deltaTime*14f);targetFocus.y=groundY+1.35f+Mathf.Clamp(Target.position.y-groundY,0,1.5f)*.18f;currentFocus=Vector3.Lerp(currentFocus,targetFocus+combatShift,1-Mathf.Exp(-Time.deltaTime*10));}
-   Vector3 dir=Quaternion.Euler(14f,Yaw,0)*new Vector3(0,0.45f,-1f).normalized;float targetDist=8.0f+combatPull;
-   int mask=1<<0;
-   int count=Physics.SphereCastNonAlloc(currentFocus,.28f,dir,obstructionHits,targetDist,mask,QueryTriggerInteraction.Ignore);
+   Vector3 lookTarget=currentFocus+Vector3.up*0.2f;
+   float effectiveYaw=Yaw,effectivePitch=Pitch;
+   if(Time.unscaledTime<cineUntil&&cineFocus){
+    float k=1f-(cineUntil-Time.unscaledTime)/Mathf.Max(.01f,cineDuration);
+    float blend=Mathf.Sin(k*Mathf.PI);
+    lookTarget=Vector3.Lerp(lookTarget,cineFocus.position+Vector3.up*1.8f,blend);
+    effectiveYaw=Yaw+blend*24f;
+    effectivePitch=Mathf.Lerp(Pitch,18f,blend);
+   }
+   Vector3 dir=Quaternion.Euler(effectivePitch,effectiveYaw,0)*new Vector3(0,0.25f,-1f).normalized;float targetDist=8.0f+combatPull;
+   int mask=~(1<<2);
+   int count=Physics.SphereCastNonAlloc(lookTarget,.28f,dir,obstructionHits,targetDist,mask,QueryTriggerInteraction.Ignore);
    for(int i=0;i<count;i++){
     var hit=obstructionHits[i];var c=hit.collider;
     if(!c||c.transform.IsChildOf(Target)||c.GetComponentInParent<Enemy>()||c.GetComponentInParent<PushableBlock>())continue;
     targetDist=Mathf.Min(targetDist,Mathf.Max(2f,hit.distance-.25f));
    }
-   currentDist=Mathf.SmoothDamp(currentDist,targetDist+ZoomBias,ref distVelocity,0.12f);Vector3 desired=currentFocus+dir*currentDist;
+   currentDist=Mathf.SmoothDamp(currentDist,targetDist+ZoomBias,ref distVelocity,0.12f);Vector3 desired=lookTarget+dir*currentDist;
    bool shakeEnabled=!RealmGame.I||RealmGame.I.Save.shake;
-   transform.position=Vector3.SmoothDamp(transform.position,desired,ref velocity,0.08f)+(shakeEnabled?kick:Vector3.zero);transform.LookAt(currentFocus+Vector3.up*0.2f);
+   transform.position=Vector3.SmoothDamp(transform.position,desired,ref velocity,0.08f)+(shakeEnabled?kick:Vector3.zero);transform.LookAt(lookTarget);
    if(Shake>0){Shake-=Time.deltaTime;if(RealmGame.I==null||RealmGame.I.Save.shake)transform.position+=Random.insideUnitSphere*0.06f;}
-   float targetFov=58f;var motion=hero;
+   float targetFov=RealmGame.I!=null?Mathf.Clamp(RealmGame.I.Save.cameraFov,50f,75f):58f;var motion=hero;
    if(motion){if(motion.Pulling)targetFov+=10f;else if(motion.Dashing)targetFov+=7.5f;else if(motion.Attacking)targetFov+=2.5f;}
    currentFov=Mathf.SmoothDamp(currentFov,targetFov,ref fovVelocity,.14f);
    var cam=GetComponent<Camera>();if(cam)cam.fieldOfView=currentFov;
@@ -1328,14 +1495,40 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
  }
 
  public class Pulse:MonoBehaviour {
-  float age,duration,radius;Color color;
+  static Mesh ringMesh;static Material ringMat;static readonly int ColorId=Shader.PropertyToID("_Color"),TintId=Shader.PropertyToID("_TintColor");
+  static Mesh RingMesh(){
+   if(ringMesh)return ringMesh;
+   const int seg=24;const float inner=.78f,outer=1f;
+   var v=new Vector3[(seg+1)*2];var uv=new Vector2[v.Length];var t=new int[seg*6];
+   for(int i=0;i<=seg;i++){
+    float a=i*(Mathf.PI*2f/seg);float c=Mathf.Cos(a),s=Mathf.Sin(a);
+    v[i*2]=new Vector3(c*inner,0f,s*inner);v[i*2+1]=new Vector3(c*outer,0f,s*outer);
+    uv[i*2]=new Vector2(i/(float)seg,0f);uv[i*2+1]=new Vector2(i/(float)seg,1f);
+    if(i<seg){int b=i*2,o=i*6;t[o]=b;t[o+1]=b+1;t[o+2]=b+2;t[o+3]=b+2;t[o+4]=b+1;t[o+5]=b+3;}
+   }
+   ringMesh=new Mesh{name="Pulse ring mesh",vertices=v,uv=uv,triangles=t};ringMesh.RecalculateBounds();return ringMesh;
+  }
+  float age,duration,radius;Color color;MeshRenderer mr;MaterialPropertyBlock mpb;
   public static void Create(Vector3 at,float radius,Color color,float duration){
-   var root=Art.Ring(at,.5f,color,RealmGame.I.World.transform);
-   var p=root.AddComponent<Pulse>();p.duration=duration;p.radius=radius;p.color=color;
+   var g=RealmGame.I;Transform host=g&&g.SceneRoot?g.SceneRoot:null;
+   var root=new GameObject("Pulse ring");if(host)root.transform.SetParent(host,false);root.transform.position=at;
+   root.AddComponent<MeshFilter>().sharedMesh=RingMesh();
+   var r=root.AddComponent<MeshRenderer>();if(!ringMat)ringMat=VfxAdditive.Material(Texture2D.whiteTexture);
+   r.sharedMaterial=ringMat;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
+   var p=root.AddComponent<Pulse>();p.duration=Mathf.Max(.05f,duration);p.radius=radius;p.color=color;p.mr=r;p.mpb=new MaterialPropertyBlock();
+   p.Apply(0f);
+  }
+  void Apply(float k){
+   float a=Mathf.Clamp01(1f-k)*.85f;
+   Color c=new Color(color.r*a,color.g*a,color.b*a,a);
+   mpb.SetColor(ColorId,c);mpb.SetColor(TintId,c);mr.SetPropertyBlock(mpb);
+   transform.localScale=Vector3.one*Mathf.Lerp(.15f,radius*2f,k);
   }
   void Update(){
-   if(RealmGame.I.Screen!=GameScreen.Playing)return;
-   age+=Time.deltaTime;transform.localScale=Vector3.one*Mathf.Lerp(.15f,radius*2,age/duration);
+   if(RealmGame.I&&RealmGame.I.Screen!=GameScreen.Playing)return;
+   age+=Time.deltaTime;
+   float k=Mathf.Clamp01(age/duration);
+   Apply(k);
    if(age>=duration)Destroy(gameObject);
   }
  }

@@ -188,18 +188,18 @@ namespace LostRealms {
     "Aster_Sovereign",
     "Aster_Sovereign",
     0, 0,
-    bonusHealth: 2,
-    speedMult: 1.0f,
-    damageMult: 1.12f,
-    finisherDamageMult: 1.20f,
-    damageTakenMult: 0.92f,
-    bonusAirDashes: 0,
-    energyRegenMult: 1.1f,
-    bonusParryWindow: 0f,
+    bonusHealth: 3,
+    speedMult: 1.12f,
+    damageMult: 1.24f,
+    finisherDamageMult: 1.35f,
+    damageTakenMult: 0.85f,
+    bonusAirDashes: 1,
+    energyRegenMult: 1.25f,
+    bonusParryWindow: 0.10f,
     innateHyperArmor: false,
-    bonusAetherOnKill: 10,
-    "+2 HP  •  +12% Melee DMG  •  +20% Finisher DMG  •  -8% DMG Taken",
-    "Legendary armor of the Eternal Crown. A treasure beyond kingdoms, found only in Epic Chests (0.5% chance)."
+    bonusAetherOnKill: 16,
+    "+3 HP • +24% DMG • +35% Finisher • Astral Echo Passive",
+    "Legendary armor of the Eternal Crown. Unleashes Astral Echo waves on finishers & executions. Earned via Epic Chests (25 pity) or 100 Sovereign Essences."
    )
   };
 

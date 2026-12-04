@@ -87,10 +87,11 @@ namespace LostRealms {
   static readonly Dictionary<int,Texture2D> RelicTextures=new Dictionary<int,Texture2D>();
 
   public static Texture2D RelicTexture(int id){
-   if(id<0||id>=RelicModelNames.Length)return null;
-   if(RelicTextures.TryGetValue(id,out var tex)&&tex)return tex;
-   tex=Resources.Load<Texture2D>("Relics/Textures/"+RelicModelNames[id]+"_basecolor");
-   RelicTextures[id]=tex;
+   if(id<0||id>=BuildProgression.RelicCount)return null;
+   int idx=id%RelicModelNames.Length;
+   if(RelicTextures.TryGetValue(idx,out var tex)&&tex)return tex;
+   tex=Resources.Load<Texture2D>("Relics/Textures/"+RelicModelNames[idx]+"_basecolor");
+   RelicTextures[idx]=tex;
    return tex;
   }
 

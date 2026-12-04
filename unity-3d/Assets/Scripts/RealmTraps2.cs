@@ -12,6 +12,7 @@ namespace LostRealms {
   // Trap spots reserve space so RealmProps never scatters a prop through one.
   public struct ReservedSpot{public Transform island;public Vector3 local;public float radius;}
   public static readonly System.Collections.Generic.List<ReservedSpot> Reserved=new System.Collections.Generic.List<ReservedSpot>();
+  public static void Clear(){Reserved.Clear();}
   public static void Reserve(Transform island,Vector3 local,float radius){Reserved.Add(new ReservedSpot{island=island,local=local,radius=radius});}
   public static bool IsClear(Transform island,Vector3 local,float radius){
    for(int i=0;i<Reserved.Count;i++){
@@ -413,7 +414,7 @@ namespace LostRealms {
  // 4. WIND VENT — gale-realm vent. Harmless itself, but its gust shoves anyone
  // standing in the lane sideways: deadly next to a bridge edge. Chapters 3+.
  public sealed class WindVent:MonoBehaviour {
-  Vector3 gust;float timer;Transform rune;
+  Vector3 gust;float timer,nextEnemyGust;Transform rune;
   public static WindVent Place(Transform parent,Vector3 localPos,Vector3 pushDir,Color accent){
    var go=new GameObject("Wind vent");go.transform.SetParent(parent,false);go.transform.localPosition=localPos;
    Art.Shape("VentGrate",PrimitiveType.Cylinder,new Vector3(0,.05f,0),new Vector3(1.5f,.1f,1.5f),new Color(.2f,.22f,.24f),go.transform,true);
@@ -431,6 +432,15 @@ namespace LostRealms {
     if(timer%3.4f<1.28f)g.TrapSound("trap_wind",transform.position,3f,14f,.6f);
     Vector3 to=g.Player.transform.position-transform.position;float height=Mathf.Abs(to.y);to.y=0;
     if(to.magnitude<2.6f&&height<2.2f)g.Player.ApplyForce(gust*10f*Time.deltaTime);
+    if(timer>=nextEnemyGust){
+     nextEnemyGust=timer+.7f;
+     var foes=g.RentEnemySnapshot();
+     try{for(int fi=0;fi<foes.Count;fi++){
+      var foe=foes[fi];if(!foe||foe.Health<=0||foe.Boss)continue;
+      Vector3 ed=foe.transform.position-transform.position;float eh=Mathf.Abs(ed.y);ed.y=0;
+      if(ed.magnitude<2.8f&&eh<2.2f)foe.PushBack(gust,1.6f,.28f);
+     }}finally{g.ReturnEnemySnapshot(foes);}
+    }
     if(Random.value<.5f)KenneyPuff.Burst(transform.position+Vector3.up*.2f+gust*Random.Range(0f,1.6f),new Color(.85f,.95f,1f,.5f),1,.5f);
    }
   }

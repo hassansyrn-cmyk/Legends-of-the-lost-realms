@@ -1,27 +1,30 @@
 using UnityEngine;
 namespace LostRealms {
- // Lightweight BIRP post layer: colour grade (tint/saturation/contrast),
- // vignette and a cheap 4-tap bright bloom. Replaces nothing — it just wraps
- // the camera output, so every existing emissive prop, spell and gate glow
- // reads brighter. Toggleable from the Sanctuary (Save.postFx).
+ // Lightweight BIRP HDR + ACES filmic post layer: dual-pyramid bloom, height fog,
+ // vignette and damage pulse. Toggleable from the Sanctuary (Save.postFx).
  public sealed class RealmPostFx:MonoBehaviour {
   Material mat;Color tint=Color.white;float bloom=.3f,kick;
   float fogDensity,fogSeaY=-2f;Color fogTint=new Color(.4f,.5f,.6f);
   void OnEnable(){
    if(!mat){var shader=Resources.Load<Shader>("Shaders/RealmPost");if(shader)mat=new Material(shader);}
-   var cam=GetComponent<Camera>();
    RealmGraphics.ApplyCamera();
   }
   public void Configure(Color t,float bloomAmount=.55f){tint=t;bloom=bloomAmount;if(mat){mat.SetColor("_Tint",tint);mat.SetFloat("_Bloom",bloom);}}
   // Height-fog parameters: tint follows the realm fog colour so the wash
   // blends with the horizon; sea level sits just under the island deck.
   public void ConfigureFog(Color fogColor,float density,float seaY){fogTint=fogColor;fogDensity=density;fogSeaY=seaY;}
-  public void Kick(float amount){kick=Mathf.Max(kick,Mathf.Clamp(amount,0,.3f));}
+  public void Kick(float amount){
+   if(RealmGame.I&&RealmGame.I.Save!=null&&RealmGame.I.Save.reducedFlash)amount*=.25f;
+   kick=Mathf.Max(kick,Mathf.Clamp(amount,0,.3f));
+  }
   void OnRenderImage(RenderTexture src,RenderTexture dst){
    var g=RealmGame.I;
    if(!mat||g==null||!RealmGraphics.PostEnabled){Graphics.Blit(src,dst);return;}
    kick=Mathf.MoveTowards(kick,0,Time.unscaledDeltaTime*.8f);
+   bool hdr=RealmGraphics.HdrEnabled&&(src.format==RenderTextureFormat.DefaultHDR||src.format==RenderTextureFormat.ARGBHalf||src.format==RenderTextureFormat.RGB111110Float);
    mat.SetColor("_Tint",tint);mat.SetFloat("_Bloom",bloom+kick);
+   mat.SetFloat("_Tonemap",hdr?1f:.35f);
+   mat.SetFloat("_Threshold",hdr?1.02f:.78f);
    mat.SetFloat("_Sat",g.Realm==3?.94f:1.02f);
    // Below 30% HP the edges wash red with an unscaled-time pulse, so the
    // warning keeps breathing even through HitStop.
@@ -46,17 +49,27 @@ namespace LostRealms {
     mat.SetVector("_RayBL",fwd*far-right*halfW-up*halfH);
     mat.SetVector("_RayBR",fwd*far+right*halfW-up*halfH);
    }
-   // Quarter-resolution bloom keeps the wide blur affordable on mobile.
-   int width=Mathf.Max(1,src.width/4),height=Mathf.Max(1,src.height/4);
-   var bright=RenderTexture.GetTemporary(width,height,0,src.format);
-   var blur=RenderTexture.GetTemporary(width,height,0,src.format);
-   bright.filterMode=blur.filterMode=FilterMode.Bilinear;
+   // Dual-pyramid quarter + eighth resolution bloom preserves soft wide halos in HDR.
+   int w1=Mathf.Max(1,src.width/4),h1=Mathf.Max(1,src.height/4);
+   int w2=Mathf.Max(1,w1/2),h2=Mathf.Max(1,h1/2);
+   var bright=RenderTexture.GetTemporary(w1,h1,0,src.format);
+   var blur1=RenderTexture.GetTemporary(w1,h1,0,src.format);
+   var wide=RenderTexture.GetTemporary(w2,h2,0,src.format);
+   var blur2=RenderTexture.GetTemporary(w2,h2,0,src.format);
+   bright.filterMode=blur1.filterMode=wide.filterMode=blur2.filterMode=FilterMode.Bilinear;
    try{
     Graphics.Blit(src,bright,mat,1);
-    mat.SetVector("_BlurDirection",new Vector4(1,0,0,0));Graphics.Blit(bright,blur,mat,2);
-    mat.SetVector("_BlurDirection",new Vector4(0,1,0,0));Graphics.Blit(blur,bright,mat,2);
-    mat.SetTexture("_BloomTex",bright);Graphics.Blit(src,dst,mat,0);
-   }finally{RenderTexture.ReleaseTemporary(bright);RenderTexture.ReleaseTemporary(blur);}
+    mat.SetVector("_BlurDirection",new Vector4(1,0,0,0));Graphics.Blit(bright,blur1,mat,2);
+    mat.SetVector("_BlurDirection",new Vector4(0,1,0,0));Graphics.Blit(blur1,bright,mat,2);
+    Graphics.Blit(bright,wide);
+    mat.SetVector("_BlurDirection",new Vector4(1,0,0,0));Graphics.Blit(wide,blur2,mat,2);
+    mat.SetVector("_BlurDirection",new Vector4(0,1,0,0));Graphics.Blit(blur2,wide,mat,2);
+    mat.SetTexture("_BloomTex",bright);mat.SetTexture("_BloomTex2",wide);
+    Graphics.Blit(src,dst,mat,0);
+   }finally{
+    RenderTexture.ReleaseTemporary(bright);RenderTexture.ReleaseTemporary(blur1);
+    RenderTexture.ReleaseTemporary(wide);RenderTexture.ReleaseTemporary(blur2);
+   }
   }
   void OnDestroy(){if(mat)Destroy(mat);}
  }

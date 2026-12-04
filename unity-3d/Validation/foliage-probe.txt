@@ -4,4 +4,4 @@ hasErrors=NO
 prop=Tree_01 size=(2.73, 5.56, 2.50)
 t0 magenta%=0.0
 t1 magenta%=0.0
-covered%=8.9 moved%=4.31
+covered%=8.7 moved%=4.35

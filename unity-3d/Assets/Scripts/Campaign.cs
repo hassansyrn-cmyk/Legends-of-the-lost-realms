@@ -10,6 +10,8 @@ namespace LostRealms {
    // Older completed campaigns capped the next unlock at 15.
    if(save.stars[14]>0)save.unlocked=Mathf.Max(16,save.unlocked);
    if(save.stars[19]>0)save.unlocked=Mathf.Max(21,save.unlocked);
+   save.NormalizeUiAndInput();
+   save.NormalizeEndgame();
   }
  }
 }

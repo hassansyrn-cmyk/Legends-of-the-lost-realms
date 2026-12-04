@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace LostRealms {
  public partial class RealmGame {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
   Progress developerOriginalSave;
   bool showDeveloperPrompt;
   string developerCode="",developerError="";
@@ -70,5 +71,16 @@ namespace LostRealms {
     else if(input.keyCode==KeyCode.Return||input.keyCode==KeyCode.KeypadEnter){SubmitDeveloperCode();input.Use();}
    }
   }
+#else
+  bool showDeveloperPrompt=>false;
+  public bool DeveloperMode=>false;
+  public bool TryEnableDeveloperMode(string password)=>false;
+  void EnsureDeveloperUnlocks(){}
+  public void DisableDeveloperMode(){}
+  public void OpenDeveloperPrompt(){}
+  void CloseDeveloperPrompt(){}
+  void DeveloperModeButton(Rect rect){}
+  void DeveloperModeView(){}
+#endif
  }
 }

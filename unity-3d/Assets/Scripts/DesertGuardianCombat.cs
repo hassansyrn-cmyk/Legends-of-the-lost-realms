@@ -67,6 +67,7 @@ namespace LostRealms {
    if(GuardianAction=="charge"){FinishDesertAction();return;}
    timer-=dt;
    if(state==State.Patrol||state==State.Notice){
+    BossArenaMechanics.SpawnCoolingVents(this);
     if(distance>26f){GuardianAction="idle";Visual.Play("idle");return;}
     Face(g.Player.transform.position,dt);
     if(distance>3.1f){
@@ -77,9 +78,18 @@ namespace LostRealms {
     // Chase before casting at range. Close combat cycles all five patterns;
     // a retreating player invites either a charge or a locked lava fissure.
     if(distance>3.6f&&desertChaseTime<3.5f)return;
-    int pattern=desertCycle++%5;
-    if(distance>4.3f)pattern=desertCycle%2==1?4:3;
-    else if(pattern==4)pattern=0;
+    int pattern;
+    if(RealmGame.Testing){
+     pattern=desertCycle++%5;
+     if(distance>4.3f)pattern=desertCycle%2==1?4:3;
+     else if(pattern==4)pattern=0;
+    }else{
+     desertCycle++;
+     if(distance>4.3f)pattern=desertCycle%2==1?4:3;
+     else if(phase>=2&&desertCycle%3==0)pattern=2;
+     else if(distance<2.5f&&desertCycle%2==0)pattern=1;
+     else pattern=0;
+    }
     BeginDesertPattern(pattern);return;
    }
    if(state==State.Windup){

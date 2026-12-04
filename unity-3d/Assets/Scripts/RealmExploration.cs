@@ -54,10 +54,18 @@ namespace LostRealms {
  }
  public partial class RealmWorld {
   public RealmExploration Exploration {get;private set;}
-  static readonly Vector2[] ExplorationLayout={new Vector2(0,-42),new Vector2(0,0),new Vector2(-42,0),new Vector2(-42,42),new Vector2(0,42),new Vector2(42,42),new Vector2(42,0),new Vector2(42,-42),new Vector2(0,-84),new Vector2(-42,-42),new Vector2(0,84),new Vector2(-42,-84)};
+  // Five structurally distinct 12-island topologies (Site[0]->Site[1] stays normalized so crossings work cleanly).
+  static readonly Vector2[][] ExplorationTopologies={
+   new[]{new Vector2(0,-42),new Vector2(0,0),new Vector2(-42,0),new Vector2(-42,42),new Vector2(0,42),new Vector2(42,42),new Vector2(42,0),new Vector2(42,-42),new Vector2(0,-84),new Vector2(-42,-42),new Vector2(0,84),new Vector2(-42,-84)},
+   new[]{new Vector2(0,-42),new Vector2(0,0),new Vector2(-46,2),new Vector2(-38,44),new Vector2(0,46),new Vector2(46,44),new Vector2(44,-2),new Vector2(38,-44),new Vector2(2,-86),new Vector2(-44,-44),new Vector2(-2,88),new Vector2(-42,-86)},
+   new[]{new Vector2(0,-42),new Vector2(0,0),new Vector2(-48,6),new Vector2(-44,50),new Vector2(-4,46),new Vector2(42,48),new Vector2(48,4),new Vector2(42,-44),new Vector2(4,-88),new Vector2(-46,-44),new Vector2(0,92),new Vector2(-44,-88)},
+   new[]{new Vector2(0,-42),new Vector2(0,0),new Vector2(-40,-6),new Vector2(-44,38),new Vector2(0,48),new Vector2(44,38),new Vector2(40,-6),new Vector2(44,-48),new Vector2(0,-90),new Vector2(-42,-48),new Vector2(0,94),new Vector2(-42,-90)},
+   new[]{new Vector2(0,-42),new Vector2(0,0),new Vector2(-45,-4),new Vector2(-36,42),new Vector2(4,50),new Vector2(45,42),new Vector2(42,-6),new Vector2(36,-46),new Vector2(-2,-86),new Vector2(-42,-46),new Vector2(4,92),new Vector2(-88,42)}
+  };
   static readonly Vector2Int[] ExplorationConnections={new Vector2Int(0,1),new Vector2Int(1,2),new Vector2Int(2,3),new Vector2Int(3,4),new Vector2Int(4,5),new Vector2Int(5,6),new Vector2Int(6,7),new Vector2Int(7,0),new Vector2Int(0,8),new Vector2Int(2,9),new Vector2Int(9,0),new Vector2Int(4,10),new Vector2Int(8,11),new Vector2Int(9,11)};
   static readonly string[] StormDistricts={"WAYFARER'S LANDING","THE BROKEN CROSSROADS","COPPER WATCH","THE WESTERN KEYHOUSE","TEMPEST GARDENS","LIGHTNING BASTION","THE DROWNED ARCHIVE","SMUGGLER'S PERCH","THE LOWER VAULT","WATCHKEEPER'S REST","THE HIGH CONDUCTOR","THE LOST GATE"};
   static readonly string[] AstralDistricts={"PILGRIM'S LANDING","THE SHATTERED CROSSROADS","WARDEN'S TREASURY","THE MOON OBSERVATORY","STARFALL GARDENS","THE CELESTIAL ARSENAL","THE HOLLOW ARCHIVE","THE SUN OBSERVATORY","THE FORGOTTEN VAULT","ARCHIVIST'S REST","THE ECLIPSE OBSERVATORY","THE HIDDEN GATE"};
+  static readonly string[] TopologyTags={"TWIN SPIRES","CONCENTRIC RINGS","COLLAPSED VIADUCT","VERTICAL ASCENT","ARCHIPELAGO"};
   void BuildExploration(int stage,bool astral){
    level=stage;realm=astral?5:4;IsBoss=stage==(astral?25:20);random=new System.Random(stage*793);
    accent=astral?new Color(.64f,.55f,1):new Color(.35f,.78f,1);top=new Color(.5f,.56f,.6f);stone=new Color(.19f,.25f,.33f);
@@ -65,21 +73,19 @@ namespace LostRealms {
    if(!GetComponent<ExplorationPhysicsStep>())gameObject.AddComponent<ExplorationPhysicsStep>();
    var sun=new GameObject("Realm sunlight").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(48,-35,0);sun.intensity=1.1f;
    StormChapter storm=null;AstralChapter stars=null;if(astral){stars=gameObject.AddComponent<AstralChapter>();stars.Chapter=stage;}else{storm=gameObject.AddComponent<StormChapter>();storm.Chapter=stage;}
-   int variant=(stage-(astral?21:16));var layout=(Vector2[])ExplorationLayout.Clone();
-   // Different districts expand in different chapters; loops and return routes remain legible.
-   if(variant==1){layout[3]+=new Vector2(-14,5);layout[7]+=new Vector2(14,-6);layout[10]+=new Vector2(13,8);}
-   if(variant==2){layout[2].x-=12;layout[3].x-=12;layout[5].x+=12;layout[6].x+=12;layout[11]+=new Vector2(-12,-12);}
-   if(variant==3){layout[4].y+=10;layout[10].y+=19;layout[8].x+=14;layout[9].x-=12;}
-   if(variant==4){layout[11]=new Vector2(-88,42);layout[3].x-=6;}
-   float turn=variant==1?90:variant==2?180:variant==3?-90:0;var rotation=Quaternion.Euler(0,turn,0);
+   int variant=Mathf.Clamp(stage-(astral?21:16),0,ExplorationTopologies.Length-1);
+   var layout=(Vector2[])ExplorationTopologies[variant].Clone();
    var positions=new Vector3[layout.Length];var widths=new float[layout.Length];var islands=new Transform[layout.Length];
    var puzzles=astral?new[]{3,7,10}:new[]{2,5,10};var keys=astral?new[]{2,6,8}:new[]{3,6,8};
    for(int i=0;i<layout.Length;i++){
-    float height=i==0?0:(i==10?2.4f:i==8?-1.2f:(i%3)*.65f);if(i==11&&IsBoss)height=1.3f;
-    positions[i]=rotation*new Vector3(layout[i].x,height,layout[i].y);bool puzzle=System.Array.IndexOf(puzzles,i)>=0;
+    float height=i<=1?0:(i==10?(variant==3?2.8f:2.4f):i==8?-1.2f:(i%3)*.6f);if(i==11&&IsBoss)height=1.3f;
+    positions[i]=new Vector3(layout[i].x,height,layout[i].y);bool puzzle=System.Array.IndexOf(puzzles,i)>=0;
     widths[i]=i==11&&IsBoss?30:puzzle?17:i==1?17:13;
     islands[i]=ExplorationIsland(positions[i],widths[i],i,astral,false);Route.Add(positions[i]);
-    var site=islands[i].gameObject.AddComponent<ExplorationSite>();site.Index=i;site.Title=(astral?AstralDistricts:StormDistricts)[i];site.Width=widths[i];site.Objective=puzzle||System.Array.IndexOf(keys,i)>=0;site.Visited=i==0;Exploration.Sites.Add(site);
+    var site=islands[i].gameObject.AddComponent<ExplorationSite>();site.Index=i;
+    string baseTitle=(astral?AstralDistricts:StormDistricts)[i];
+    site.Title=i==0?(TopologyTags[variant]+": "+baseTitle):baseTitle;
+    site.Width=widths[i];site.Objective=puzzle||System.Array.IndexOf(keys,i)>=0;site.Visited=i==0;Exploration.Sites.Add(site);
     if(i==0)Spawn=positions[i]+Vector3.up*.08f;
    }
    for(int i=0;i<ExplorationConnections.Length;i++){
@@ -97,7 +103,16 @@ namespace LostRealms {
      if(puzzle||i==6||i==8)SpawnEnemy(positions[i]+new Vector3(3,.08f,1.5f),astral?30:27,false,positions[i],w,w);
     }
     if(puzzle){if(astral)stars.AddRoute(island,stars.Mechanisms.Count);else storm.AddCircuit(island,stage>=18?3:2,storm.Circuits.Count);}
-    if(i>0&&!puzzle&&i!=9&&i!=11)ExplorationTrap(island,i+variant,astral);
+    if(i>0&&!puzzle&&i!=9&&i!=11){
+     ExplorationTrap(island,i+variant,astral);
+     if((i+variant)%2==1){
+      Vector3 toySpot=new Vector3(3.4f,.06f,-1.8f);
+      if(RealmProps.TryDeckSurface(island,toySpot.x,toySpot.z,null,out float toyY))toySpot.y=toyY;
+      TrapArt.Reserve(island,toySpot,1.2f);
+      if((i+stage)%3==0)ExplosiveBarrel.Place(island,toySpot);
+      else BreakableCrate.Place(island,toySpot,accent*.8f,true);
+     }
+    }
     if(i==0||i==1||i==4||i==9||i==11)ExplorationLandmark(island,i,astral,w);
     ExplorationDress(island,i,astral,w,puzzle);
     for(int n=0;n<3;n++)Pickup(positions[i]+new Vector3((n-1)*1.35f,.5f,-2),false);
@@ -154,11 +169,13 @@ namespace LostRealms {
    crossing.Stops.Add(b);
   }
   void ExplorationTrap(Transform island,int pick,bool astral){
-   var spot=new Vector3(-3.8f,.06f,3.1f);switch(pick%4){
+   var spot=new Vector3(-3.8f,.06f,3.1f);switch(pick%6){
     case 0:DartTurret.Place(island,spot,accent,stone,astral?DartTurret.TurretKind.Dragon:DartTurret.TurretKind.Stone);break;
     case 1:CrusherPillar.Place(island,spot,accent,stone);break;
-    case 2:if(astral)FrostTotem.Place(island,spot,accent,stone);else SerpentStatue.Place(island,spot,accent,stone);break;
-    case 3:if(astral){var go=AstralArt.Place("FractureVent",island,spot,new Vector3(2.4f,.15f,2.4f));go.AddComponent<AstralFracture>();}else FlameBrazier.Place(island,spot,accent,stone);break;
+    case 2:FrostTotem.Place(island,spot,accent,stone);break;
+    case 3:if(astral){var go=AstralArt.Place("FractureVent",island,spot,new Vector3(2.4f,.15f,2.4f));go.AddComponent<AstralFracture>();}else WindVent.Place(island,spot,Vector3.right,accent);break;
+    case 4:if(astral)FlameBrazier.Place(island,spot,accent,stone);else SerpentStatue.Place(island,spot,accent,stone);break;
+    case 5:WindVent.Place(island,spot,pick%2==0?Vector3.left:Vector3.right,accent);break;
    }
   }
   void ExplorationTreasure(Transform island,bool key,int number){

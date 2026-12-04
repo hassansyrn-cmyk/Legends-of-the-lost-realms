@@ -1,0 +1,9 @@
+Frame cost census (2026-12-04 23:16, quality=Ultra, tag=phase7)
+chapter | cpu ms avg/p95 | batches | setpass | tris k | GC KB/frame | renderers(active) | skinned | animators | lights rt/shadow | particle sys playing | colliders | behaviours | GOs | materials(load→+10s) | GOs(+10s)
+1 | 1.34/2.61 | 1065 | 698 | 10005 | 11.6 | 589(418 visible) | 7 | 7 | 4/1 | 37/43 | 181 | 174 | 1241 | 187→191 | 1160
+  behaviour types: RealmPickup×40, BreakableCrate×21, CharacterVisual×8, ContactShadow×8, VfxKill×7, Enemy×7, EnemyAura×7, GemVisual×7, EnemyFlinch×7, RealmPhysicsProp×5, ImpactMark×5, PushableBlock×5, RealmAether×3, LocalizedWorldText×3, ExpansionBillboard×3, Image×2, MovingIsland×2, RealmCheckpoint×2
+12 | 3.48/6.46 | 1544 | 985 | 13970 | 15.0 | 899(700 visible) | 17 | 8 | 6/1 | 164/188 | 149 | 330 | 2525 | 285→278 | 2218
+25 | 7.06/14.92 | 666 | 517 | 18500 | 17.2 | 524(308 visible) | 27 | 22 | 6/1 | 9/19 | 150 | 321 | 1734 | 285→286 | 1740
+GPU driver MB=137.78
+Arabic menu GC avg=13.3 KB/frame
+Main-thread recorder last=0.77ms

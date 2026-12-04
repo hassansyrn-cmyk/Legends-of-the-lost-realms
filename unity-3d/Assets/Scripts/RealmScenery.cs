@@ -2,6 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace LostRealms {
  public static class RealmScenery {
+  static readonly Dictionary<int,Material> cragMats=new Dictionary<int,Material>();
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){cragMats.Clear();}
+  static Material CragMat(int realm,string texPath){
+   if(cragMats.TryGetValue(realm,out var m)&&m)return m;
+   var tex=Resources.Load<Texture2D>(texPath);if(!tex)return null;
+   m=new Material(Shader.Find("Standard")){name="Crag_Mat_"+realm,mainTexture=tex};m.SetFloat("_Glossiness",.15f);
+   cragMats[realm]=m;return m;
+  }
   static Material Ground(int realm,bool cliff){
    var shader=Resources.Load<Shader>("Shaders/Weathered");var m=new Material(shader?shader:Shader.Find("Standard"));
 Color[] baseColors=cliff?new[]{new Color(.16f,.22f,.22f),new Color(.35f,.23f,.15f),new Color(.22f,.34f,.43f),new Color(.12f,.1f,.13f)}:new[]{new Color(.16f,.29f,.12f),new Color(.49f,.33f,.17f),new Color(.62f,.77f,.82f),new Color(.28f,.18f,.2f)};
@@ -54,8 +63,8 @@ if(skyShader){var sky=new Material(skyShader);lifetime.Keep(sky);sky.SetColor("_
         cObj.name="CragVisual";float s=0.9f+(i%4)*.35f;cObj.transform.localScale=new Vector3(s,s,s);
         cObj.transform.localRotation=Quaternion.Euler(0,i*47f,0);
         string cragTexPath=realm==3?"Islands/Textures/R3_Island_Crag_basecolor":realm==2?"Islands/Textures/R2_Island_Crag_basecolor":realm==1?"Islands/Textures/R1_Island_Crag_basecolor":"Islands/Textures/Island_Crag_basecolor";
-        var cTex=Resources.Load<Texture2D>(cragTexPath);
-        if(cTex){var cmat=new Material(Shader.Find("Standard")){name="Crag_Mat"};cmat.mainTexture=cTex;cmat.SetFloat("_Glossiness",.15f);foreach(var r in cObj.GetComponentsInChildren<Renderer>(true))r.sharedMaterial=cmat;}
+        var cmat=CragMat(realm,cragTexPath);
+        if(cmat)foreach(var r in cObj.GetComponentsInChildren<Renderer>(true))r.sharedMaterial=cmat;
         continue;
        }
       }

@@ -16,6 +16,7 @@ namespace LostRealms {
   public static string Label=>Current==Tier.Ultra?"ULTRA":Current==Tier.High?"HIGH":Current==Tier.Balanced?"BALANCED":"LOW";
   public static bool PostEnabled=>Current!=Tier.Low&&(RealmGame.I==null||RealmGame.I.Save.postFx);
   public static bool DepthFog=>Current>=Tier.High;
+  public static bool HdrEnabled=>Current>=Tier.High;
   public static float ShadowDistance=>Current==Tier.Low?0f:Current==Tier.Balanced?22f:28f;
   public static Tier DeviceDefault=>Application.isMobilePlatform?Tier.Balanced:Tier.High;
   public static bool ThirtyHeld=>instance&&instance.dropped;
@@ -39,17 +40,18 @@ namespace LostRealms {
    QualitySettings.anisotropicFiltering=tier>=Tier.High?AnisotropicFiltering.Enable:AnisotropicFiltering.Disable;
    QualitySettings.globalTextureMipmapLimit=tier==Tier.Low?1:0;
    QualitySettings.particleRaycastBudget=tier<=Tier.Balanced?64:256;
-   ApplyResolution();ApplyFrameRate();ApplyCamera();
+   ApplyResolution();ApplyFrameRate();ApplyCamera();ContactShadow.RefreshAll();
   }
   public static void ApplyCamera(){
    var cam=Camera.main;if(!cam)return;
    // Depth is only needed by the height fog; on BIRP forward it costs a full
    // extra depth pass of every opaque object.
    if(DepthFog)cam.depthTextureMode|=DepthTextureMode.Depth;else cam.depthTextureMode&=~DepthTextureMode.Depth;
-   cam.allowMSAA=Current==Tier.Ultra;cam.allowHDR=false;
+   cam.allowMSAA=Current==Tier.Ultra;cam.allowHDR=HdrEnabled;
    // A disabled post component lets the camera render straight to the backbuffer
    // (an enabled OnRenderImage forces an intermediate target + full-screen copy).
    var post=cam.GetComponent<RealmPostFx>();if(post&&post.enabled!=PostEnabled)post.enabled=PostEnabled;
+   ContactShadow.RefreshAll();
   }
   static void ApplyResolution(){
    if(!Application.isMobilePlatform)return;

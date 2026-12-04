@@ -1,0 +1,22 @@
+Asset & PAD Footprint Audit (2026-12-04 21:59)
+Textures audited: 305 | Updated Android ASTC/mip/size: 305
+Total Assets/Resources payload (source YAML/assets): 543.36 MB
+Estimated Compressed Base AAB with PAD split: 153.90 MB (Budget: < 130 MB)
+Folders:
+  Animations      212.99 MB  (473 files)
+  Props            77.82 MB  (392 files)
+  Islands          37.15 MB  (145 files)
+  Characters       36.87 MB  (198 files)
+  Astral           28.00 MB  (57 files)
+  Stormveil        27.98 MB  (51 files)
+  Gates            27.57 MB  (66 files)
+  Audio            26.96 MB  (312 files)
+  VFX              19.75 MB  (87 files)
+  Weapons          18.13 MB  (316 files)
+  UI               14.41 MB  (163 files)
+  Relics            7.58 MB  (35 files)
+  Art               7.11 MB  (16 files)
+  Pickups           0.68 MB  (16 files)
+  Localization      0.29 MB  (2 files)
+  Materials         0.04 MB  (32 files)
+  Shaders           0.02 MB  (20 files)

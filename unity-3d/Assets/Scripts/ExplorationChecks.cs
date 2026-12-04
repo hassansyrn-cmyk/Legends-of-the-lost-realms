@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -131,3 +132,4 @@ check(circuit.Completed,"Conductor court completes "+chapter+" / "+circuit.Index
   }
  }
 }
+#endif

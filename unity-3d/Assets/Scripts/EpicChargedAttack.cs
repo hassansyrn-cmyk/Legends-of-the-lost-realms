@@ -37,15 +37,17 @@ namespace LostRealms {
     Vector3 from=transform.position;float step=Mathf.Min(20f*Time.deltaTime,16f-travel);bool blocked=false;
     foreach(var hit in Physics.RaycastAll(from,direction,step,~0,QueryTriggerInteraction.Ignore))if(!hit.collider.GetComponentInParent<Hero>()&&!hit.collider.GetComponentInParent<Enemy>()&&hit.distance<=step){step=hit.distance;blocked=true;}
     Vector3 to=from+direction*step;
-    foreach(var enemy in g.Enemies.ToArray())if(enemy&&enemy.Health>0&&!struck.Contains(enemy)&&ProjectileSweep.Hits(from,to,enemy.transform.position+Vector3.up*.9f,enemy.Radius+.3f,out _)){
-     struck.Add(enemy);enemy.Hit(damage,-1,false,direction);Vfx.Play("ga_vfx_Electricity_01",enemy.transform.position+Vector3.up,Quaternion.identity,.3f);
-    }
+    var lanceFoes=g.RentEnemySnapshot();
+    try{for(int i=0;i<lanceFoes.Count;i++){var enemy=lanceFoes[i];if(enemy&&enemy.Health>0&&!struck.Contains(enemy)&&ProjectileSweep.Hits(from,to,enemy.transform.position+Vector3.up*.9f,enemy.Radius+.3f,out _)){
+     struck.Add(enemy);float prior=enemy.Health;enemy.Hit(damage,-1,false,direction,true);if(g.Player&&enemy.Health<prior)g.Player.NotifySpecialHit(enemy,prior-enemy.Health,1.5f,true,"special");Vfx.Play("ga_vfx_Electricity_01",enemy.transform.position+Vector3.up,Quaternion.identity,.3f);
+    }}}finally{g.ReturnEnemySnapshot(lanceFoes);}
     transform.position=to;travel+=step;if(blocked||travel>=16f)Destroy(gameObject);
    }else{
     if(age>=pulse){pulse=age+.4f;
-     foreach(var enemy in g.Enemies.ToArray())if(enemy&&enemy.Health>0){Vector3 delta=transform.position-(enemy.transform.position+Vector3.up*1.05f);if(delta.magnitude>2.4f||!Clear(enemy.transform.position+Vector3.up*1.05f))continue;
-      enemy.Hit(damage*.22f,-1,false,delta.normalized);if(!enemy.Boss)enemy.PushBack(delta,.35f,.3f);
-     }
+     var vortexFoes=g.RentEnemySnapshot();
+     try{for(int i=0;i<vortexFoes.Count;i++){var enemy=vortexFoes[i];if(enemy&&enemy.Health>0){Vector3 delta=transform.position-(enemy.transform.position+Vector3.up*1.05f);if(delta.magnitude>2.4f||!Clear(enemy.transform.position+Vector3.up*1.05f))continue;
+      float prior=enemy.Health;enemy.Hit(damage*.22f,-1,false,delta.normalized);if(g.Player&&enemy.Health<prior)g.Player.NotifySpecialHit(enemy,prior-enemy.Health,.9f,true,"special");if(!enemy.Boss)enemy.PushBack(delta,.35f,.3f);
+     }}}finally{g.ReturnEnemySnapshot(vortexFoes);}
     }
     if(age>=2.1f)Destroy(gameObject);
    }

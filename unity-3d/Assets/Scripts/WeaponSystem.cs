@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace LostRealms {
- public enum WeaponId { AstersBlade=0, Axe=1, CurvedSword=2, BlinkAxe=3, BlinkMace=4, BlinkSpear=5, AxeIron=6, AxeBattle=7, AxeBearded=8, AxeCleaver=9, SwordShort=10, SwordFalchion=11, SwordSabre=12, SwordClaymore=13, SwordZweihander=14, SwordGreat=15, HovlMagic=16, HovlMoon=17, HovlMoon2=18, PureAxe2H=19, PureHammer=20, PureScythe=21, PureSword2H=22, PureSpear=23, PureSword1H=24, HalberdA=25, HalberdB=26, HalberdC=27, RangerAxe=28, Executioner=29, SquireBlade=30, Juggernaut=31, HuntsmanSpear=32, MoonChakram=33, RiftDagger=34, WardenPike=35, Maul=36, EmberTorch=37, SageStaff=38, FantasyGreatsword=39, FierySword=40, OrnateCurvedBlade=41, AstralStaff=42, GlacierMaul=43, VoidReaper=44, FrostHalberd=45, Duskblade=46, Soulreaper=47 }
+ public enum WeaponId { AstersBlade=0, Axe=1, CurvedSword=2, BlinkAxe=3, BlinkMace=4, BlinkSpear=5, AxeIron=6, AxeBattle=7, AxeBearded=8, AxeCleaver=9, SwordShort=10, SwordFalchion=11, SwordSabre=12, SwordClaymore=13, SwordZweihander=14, SwordGreat=15, HovlMagic=16, HovlMoon=17, HovlMoon2=18, PureAxe2H=19, PureHammer=20, PureScythe=21, PureSword2H=22, PureSpear=23, PureSword1H=24, HalberdA=25, HalberdB=26, HalberdC=27, RangerAxe=28, Executioner=29, SquireBlade=30, Juggernaut=31, HuntsmanSpear=32, MoonChakram=33, RiftDagger=34, WardenPike=35, Maul=36, EmberTorch=37, SageStaff=38, FantasyGreatsword=39, FierySword=40, OrnateCurvedBlade=41, AstralStaff=42, GlacierMaul=43, VoidReaper=44, FrostHalberd=45, Duskblade=46, Soulreaper=47, BrassFangs=48, EmberKnuckles=49, FrostCestus=50, GaleTalons=51, AstralGauntlets=52, TitanCaestus=53 }
 
   public readonly struct WeaponDefinition {
    public readonly WeaponId Id;public readonly string Name,Resource,Summary;public readonly float Damage,Reach,Tempo,ModelScale;public readonly Vector3 EquipEuler;
@@ -11,7 +11,8 @@ namespace LostRealms {
  }
 
 public static class WeaponCatalog {
-    public const int MaxId=(int)WeaponId.Soulreaper;
+    public const int MaxId=(int)WeaponId.TitanCaestus;
+    public static bool IsUnarmedWeapon(WeaponId id)=>id>=WeaponId.BrassFangs&&id<=WeaponId.TitanCaestus;
     public static bool IsEpic(WeaponId id)=>id==WeaponId.Duskblade||id==WeaponId.Soulreaper;
     // Explicit identities: spear-shaped weapons remain physical polearms.
     public static int ChargedShot(WeaponId id)=>id==WeaponId.EmberTorch?0:id==WeaponId.AstralStaff||id==WeaponId.FrostHalberd?1:id==WeaponId.SageStaff||id==WeaponId.WardenPike?2:-1;
@@ -75,7 +76,13 @@ public static class WeaponCatalog {
     new WeaponDefinition(WeaponId.VoidReaper,"VOID REAPER","Weapons/VoidReaper",1.28f,1.27f,.86f,1.48f,new Vector3(10,90,90),"hold attack: shadow crescent  •  long-range cut"),
     new WeaponDefinition(WeaponId.FrostHalberd,"FROST HALBERD","Weapons/FrostHalberd",1.18f,1.42f,.9f,1.52f,new Vector3(10,0,0),"hold attack: ice lance  •  freezes on impact"),
     new WeaponDefinition(WeaponId.Duskblade,"DUSKBLADE","Weapons/Duskblade",1.58f,1.22f,.96f,1.3f,new Vector3(10,90,90),"Epic • hold attack: piercing star lance"),
-    new WeaponDefinition(WeaponId.Soulreaper,"SOULREAPER","Weapons/Soulreaper",1.72f,1.42f,.76f,1.55f,new Vector3(10,90,90),"Epic • hold attack: soul vortex")
+    new WeaponDefinition(WeaponId.Soulreaper,"SOULREAPER","Weapons/Soulreaper",1.72f,1.42f,.76f,1.55f,new Vector3(10,90,90),"Epic • hold attack: soul vortex"),
+    new WeaponDefinition(WeaponId.BrassFangs,"BRASS FANGS","Weapons/BrassFangs",.95f,.92f,1.22f,.26f,Vector3.zero,"Dual brass claws  •  rapid strikes  •  +8 Aether on kill"),
+    new WeaponDefinition(WeaponId.EmberKnuckles,"EMBER KNUCKLES","Weapons/EmberKnuckles",1.08f,.95f,1.18f,.27f,Vector3.zero,"Ember-forged knuckles  •  fast fiery combos"),
+    new WeaponDefinition(WeaponId.FrostCestus,"FROST CESTUS","Weapons/FrostCestus",1.12f,.96f,1.14f,.28f,Vector3.zero,"Rime-plated cestus  •  chilling strikes"),
+    new WeaponDefinition(WeaponId.GaleTalons,"GALE TALONS","Weapons/GaleTalons",1.05f,1.02f,1.28f,.28f,Vector3.zero,"Razor tempest talons  •  fastest flurry"),
+    new WeaponDefinition(WeaponId.AstralGauntlets,"ASTRAL GAUNTLETS","Weapons/AstralGauntlets",1.22f,1f,1.15f,.29f,Vector3.zero,"Starlight gauntlets  •  +14 Aether on kill"),
+    new WeaponDefinition(WeaponId.TitanCaestus,"TITAN CAESTUS","Weapons/TitanCaestus",1.48f,.98f,.92f,.32f,Vector3.zero,"Heavy siege caestus  •  hyper-armor + guard break")
     };
   public static WeaponDefinition Get(int rawId){return rawId<0?Fists:Definitions[Mathf.Clamp(rawId,0,Definitions.Length-1)];}
   public static WeaponDefinition Get(WeaponId id)=>Get((int)id);
@@ -83,7 +90,7 @@ public static class WeaponCatalog {
   // every weapon swings like its shape: overhead grips chop, pole grips poke
   // and slam, blades slash, fists brawl. Unknown grips fall back to slash.
   public static string AttackStyle(WeaponDefinition def){
-   if(string.IsNullOrEmpty(def.Resource))return "unarmed";
+   if(string.IsNullOrEmpty(def.Resource)||IsUnarmedWeapon(def.Id))return "unarmed";
    switch(def.Id){
     case WeaponId.Axe:case WeaponId.BlinkAxe:case WeaponId.BlinkMace:case WeaponId.AxeIron:case WeaponId.AxeBattle:
     case WeaponId.AxeBearded:case WeaponId.AxeCleaver:case WeaponId.PureAxe2H:case WeaponId.PureHammer:
@@ -100,14 +107,75 @@ public static class WeaponCatalog {
   // (Hero.Attack applies the bonus). -1 = mundane.
   public static int Affinity(WeaponDefinition def){
    switch(def.Id){
-    case WeaponId.EmberTorch:case WeaponId.FierySword:return 0;
-    case WeaponId.AstralStaff:case WeaponId.GlacierMaul:case WeaponId.FrostHalberd:case WeaponId.HovlMagic:case WeaponId.HovlMoon:case WeaponId.HovlMoon2:case WeaponId.SageStaff:return 1;
-    case WeaponId.MoonChakram:case WeaponId.PureScythe:case WeaponId.HalberdC:case WeaponId.OrnateCurvedBlade:return 2;
+    case WeaponId.EmberTorch:case WeaponId.FierySword:case WeaponId.EmberKnuckles:return 0;
+    case WeaponId.AstralStaff:case WeaponId.GlacierMaul:case WeaponId.FrostHalberd:case WeaponId.HovlMagic:case WeaponId.HovlMoon:case WeaponId.HovlMoon2:case WeaponId.SageStaff:case WeaponId.FrostCestus:case WeaponId.AstralGauntlets:return 1;
+    case WeaponId.MoonChakram:case WeaponId.PureScythe:case WeaponId.HalberdC:case WeaponId.OrnateCurvedBlade:case WeaponId.GaleTalons:return 2;
     default:return -1;
    }
   }
+  public static int EffectiveAffinity(Progress p,WeaponDefinition def){
+   int rune=BlacksmithSystem.GetRune(p,def.Id);
+   if(rune>=0&&rune<=2)return rune;
+   return Affinity(def);
+  }
+  public static int EffectiveAetherOnKill(Progress p,WeaponId id)=>AetherOnKill(id)+(BlacksmithSystem.GetRune(p,id)==3?6:0);
+  static Mesh gauntletMesh,heavyGauntletMesh;
+  static readonly System.Collections.Generic.Dictionary<WeaponId,Material> unarmedMats=new System.Collections.Generic.Dictionary<WeaponId,Material>();
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetWeaponStatics(){skins.Clear();unarmedMats.Clear();gauntletMesh=null;heavyGauntletMesh=null;bladeMat=null;gripMat=null;}
+  static Mesh GauntletMesh(bool heavy){
+   if(heavy&&heavyGauntletMesh)return heavyGauntletMesh;
+   if(!heavy&&gauntletMesh)return gauntletMesh;
+   var parts=new System.Collections.Generic.List<CombineInstance>(5);
+   var cube=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+   void AddPart(Vector3 pos,Vector3 scale,Vector3 euler){
+    var m=new CombineInstance{mesh=cube,transform=Matrix4x4.TRS(pos,Quaternion.Euler(euler),scale)};
+    parts.Add(m);
+   }
+   if(heavy){
+    AddPart(new Vector3(0f,0f,-.02f),new Vector3(.13f,.11f,.18f),Vector3.zero);
+    AddPart(new Vector3(0f,.02f,.08f),new Vector3(.14f,.06f,.06f),Vector3.zero);
+    AddPart(new Vector3(-.04f,.015f,.13f),new Vector3(.028f,.028f,.08f),new Vector3(-12f,0f,0f));
+    AddPart(new Vector3(0f,.02f,.14f),new Vector3(.032f,.032f,.09f),new Vector3(-12f,0f,0f));
+    AddPart(new Vector3(.04f,.015f,.13f),new Vector3(.028f,.028f,.08f),new Vector3(-12f,0f,0f));
+   }else{
+    AddPart(new Vector3(0f,0f,-.01f),new Vector3(.105f,.085f,.15f),Vector3.zero);
+    AddPart(new Vector3(0f,.018f,.075f),new Vector3(.115f,.042f,.045f),Vector3.zero);
+    AddPart(new Vector3(-.034f,.01f,.145f),new Vector3(.018f,.016f,.13f),new Vector3(-8f,0f,0f));
+    AddPart(new Vector3(0f,.012f,.155f),new Vector3(.02f,.018f,.145f),new Vector3(-8f,0f,0f));
+    AddPart(new Vector3(.034f,.01f,.145f),new Vector3(.018f,.016f,.13f),new Vector3(-8f,0f,0f));
+   }
+   var combined=new Mesh{name=heavy?"HeavyCaestusMesh":"ClawGauntletMesh"};
+   combined.CombineMeshes(parts.ToArray(),true,true);
+   combined.RecalculateNormals();combined.RecalculateBounds();
+   if(heavy)heavyGauntletMesh=combined;else gauntletMesh=combined;
+   return combined;
+  }
+  static Material UnarmedMaterial(WeaponId id){
+   if(unarmedMats.TryGetValue(id,out var m)&&m)return m;
+   Color baseC,emit;
+   switch(id){
+    case WeaponId.BrassFangs:baseC=new Color(.82f,.62f,.24f);emit=new Color(.35f,.22f,.04f);break;
+    case WeaponId.EmberKnuckles:baseC=new Color(.32f,.22f,.18f);emit=new Color(1f,.35f,.06f)*.9f;break;
+    case WeaponId.FrostCestus:baseC=new Color(.52f,.8f,.98f);emit=new Color(.15f,.62f,1f)*.85f;break;
+    case WeaponId.GaleTalons:baseC=new Color(.38f,.78f,.54f);emit=new Color(.14f,.95f,.48f)*.8f;break;
+    case WeaponId.AstralGauntlets:baseC=new Color(.52f,.42f,.88f);emit=new Color(.55f,.32f,1f)*1.1f;break;
+    default:baseC=new Color(.28f,.28f,.32f);emit=new Color(.95f,.68f,.18f)*.7f;break;
+   }
+   m=new Material(Shader.Find("Standard")){name="Unarmed_"+id};
+   m.color=baseC;m.SetFloat("_Metallic",.78f);m.SetFloat("_Glossiness",.68f);
+   m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",emit);
+   unarmedMats[id]=m;return m;
+  }
   public static GameObject CreateModel(WeaponId id,Transform parent){
    var definition=Get(id);if(string.IsNullOrEmpty(definition.Resource))return null;
+   if(IsUnarmedWeapon(id)){
+    var go=new GameObject(definition.Name+" model");go.transform.SetParent(parent,false);
+    go.AddComponent<MeshFilter>().sharedMesh=GauntletMesh(id==WeaponId.TitanCaestus);
+    var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=UnarmedMaterial(id);
+    mr.shadowCastingMode=ShadowCastingMode.Off;mr.receiveShadows=false;
+    return go;
+   }
    var prefab=Resources.Load<GameObject>(definition.Resource);if(!prefab){Debug.LogError("WEAPON_MODEL_MISSING: "+definition.Resource);return null;}
    var model=UnityEngine.Object.Instantiate(prefab,parent);model.name=definition.Name+" model";model.transform.localPosition=Vector3.zero;model.transform.localRotation=Quaternion.identity;model.transform.localScale=Vector3.one;
    foreach(var collider in model.GetComponentsInChildren<Collider>(true))UnityEngine.Object.Destroy(collider);
@@ -145,8 +213,11 @@ public static class WeaponCatalog {
     case WeaponId.AstralStaff:return 15;
     case WeaponId.HovlMagic:return 15;
     case WeaponId.PureScythe:return 14;
+    case WeaponId.AstralGauntlets:return 14;
     case WeaponId.HovlMoon:case WeaponId.HovlMoon2:return 14;
     case WeaponId.SwordShort:return 12;
+    case WeaponId.TitanCaestus:return 10;
+    case WeaponId.BrassFangs:return 8;
     default:return 0;
    }
   }
@@ -256,13 +327,16 @@ public static class WeaponCatalog {
   }
   public WeaponId Id;GameObject model;bool gripV2;
   public bool GripV2=>gripV2;
-  Hero hero;Transform hand;float drawnUntil,draw;
+  Hero hero;Transform hand,leftHand,offhandModel;float drawnUntil,draw;
   Vector3 bladeDir=Vector3.up,flatDir=Vector3.forward,center;bool measured;
   TrailRenderer trail;static readonly float BackGap=.15f;
+  static readonly System.Collections.Generic.Dictionary<int,Material> trailMats=new System.Collections.Generic.Dictionary<int,Material>();
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetTrailMats(){trailMats.Clear();}
   public bool InFlight {get;private set;}
   public Vector3 CatchPosition=>hand?hand.position:transform.position;
-  public bool BeginThrow(){if(InFlight||!model)return false;InFlight=true;model.SetActive(false);if(trail){trail.emitting=false;trail.Clear();}return true;}
-  public void EndThrow(){InFlight=false;if(model)model.SetActive(true);draw=1f;drawnUntil=Time.time+.3f;}
+  public bool BeginThrow(){if(InFlight||!model)return false;InFlight=true;model.SetActive(false);if(offhandModel)offhandModel.gameObject.SetActive(false);if(trail){trail.emitting=false;trail.Clear();}return true;}
+  public void EndThrow(){InFlight=false;if(model)model.SetActive(true);if(offhandModel)offhandModel.gameObject.SetActive(true);draw=1f;drawnUntil=Time.time+.3f;}
   public static void Equip(Hero hero,WeaponId id){
    // Destroy is deferred: detach immediately so another pickup this frame
    // cannot find the same pending-destruction model and leave its replacement.
@@ -287,6 +361,13 @@ public static class WeaponCatalog {
    if(grip.ok){WeaponGrip.Seat(equipped.model.transform,grip);equipped.gripV2=true;}
    equipped.Measure();
    equipped.BuildTrail(definition);
+   if(WeaponCatalog.IsUnarmedWeapon(id)&&hero.Visual.animator&&hero.Visual.animator.isHuman){
+    equipped.leftHand=hero.Visual.animator.GetBoneTransform(HumanBodyBones.LeftHand);
+    if(equipped.leftHand){
+     var off=WeaponCatalog.CreateModel(id,root.transform);
+     if(off){off.name=definition.Name+" offhand";off.transform.localScale=new Vector3(-1f,1f,1f);equipped.offhandModel=off.transform;}
+    }
+   }
    equipped.Sheath(out var pos,out var rot);equipped.transform.SetPositionAndRotation(pos,rot);
   }
   // Elemental ribbon trail anchored to the blade tip: sampled while the weapon
@@ -302,15 +383,42 @@ public static class WeaponCatalog {
    if(HasAuthoredGrip(definition.Id)){
     tip.localPosition=renderer.localBounds.center+BladeAxis(definition.Id)*Mathf.Max(renderer.localBounds.extents.x,Mathf.Max(renderer.localBounds.extents.y,renderer.localBounds.extents.z));
    }
-   int affinity=WeaponCatalog.Affinity(definition);
-   Color color=affinity>=0?RealmGame.ElementColors[affinity]:new Color(.85f,.92f,1f);
+   var p=RealmGame.I?RealmGame.I.Save:null;
+   int affinity=WeaponCatalog.EffectiveAffinity(p,definition);
+   int temper=BlacksmithSystem.GetLevel(p,definition.Id);
+   int rune=BlacksmithSystem.GetRune(p,definition.Id);
+   int cosmeticTrail=p!=null?p.equippedRiftTrail:0;
+   Color color=cosmeticTrail>0?EndgameSystem.TrailColor(cosmeticTrail):affinity>=0?RealmGame.ElementColors[affinity]:rune==4?new Color(1f,.85f,.35f):rune==3?new Color(.55f,.75f,1f):new Color(.85f,.92f,1f);
    trail=tip.gameObject.AddComponent<TrailRenderer>();
-   trail.time=.13f;trail.numCapVertices=2;trail.numCornerVertices=2;trail.alignment=LineAlignment.View;
+   trail.time=.13f+temper*.012f;trail.numCapVertices=2;trail.numCornerVertices=2;trail.alignment=LineAlignment.View;
    trail.minVertexDistance=.06f;trail.emitting=false;
-   trail.widthCurve=new AnimationCurve(new Keyframe(0f,.05f),new Keyframe(1f,0f));
-   var mat=new Material(Shader.Find("Sprites/Default")){name="Weapon trail"};
-   mat.color=new Color(color.r,color.g,color.b,.85f);
-   trail.material=mat;trail.shadowCastingMode=ShadowCastingMode.Off;trail.receiveShadows=false;
+   float tw=(temper>=5?.08f:temper>=3?.065f:.05f)+(cosmeticTrail>0?.02f:0f);
+   trail.widthCurve=new AnimationCurve(new Keyframe(0f,tw),new Keyframe(1f,0f));
+   int matKey=cosmeticTrail>0?(100+cosmeticTrail):(affinity>=0?affinity:(rune>=3?10+rune:-1));
+   if(!trailMats.TryGetValue(matKey,out var mat)||!mat){
+    mat=new Material(Shader.Find("Sprites/Default")){name="Weapon trail "+matKey};
+    mat.color=new Color(color.r,color.g,color.b,.85f);
+    trailMats[matKey]=mat;
+   }
+   trail.sharedMaterial=mat;trail.shadowCastingMode=ShadowCastingMode.Off;trail.receiveShadows=false;
+   RefreshAppearance();
+  }
+  static readonly int EmitId=Shader.PropertyToID("_EmissionColor");
+  static MaterialPropertyBlock forgeMpb;
+  public void RefreshAppearance(){
+   var p=RealmGame.I?RealmGame.I.Save:null;
+   int temper=BlacksmithSystem.GetLevel(p,Id);
+   int aff=WeaponCatalog.EffectiveAffinity(p,WeaponCatalog.Get(Id));
+   int rune=BlacksmithSystem.GetRune(p,Id);
+   Color glow=aff>=0?RealmGame.ElementColors[aff]:rune==4?new Color(1f,.82f,.28f):rune==3?new Color(.45f,.75f,1f):new Color(.95f,.85f,.55f);
+   float intensity=temper>=6?1.15f:temper>=5?.85f:temper>=3?.45f:rune>=0?.3f:0f;
+   forgeMpb??=new MaterialPropertyBlock();
+   foreach(var r in GetComponentsInChildren<Renderer>(true)){
+    if(!r||r is TrailRenderer)continue;
+    r.GetPropertyBlock(forgeMpb);
+    forgeMpb.SetColor(EmitId,intensity>0f?glow*intensity:Color.black);
+    r.SetPropertyBlock(forgeMpb);
+   }
   }
   // The FBX pivots are arbitrary, so measure where the blade and the visual
   // center really are: the sheathed pose then puts the actual mesh against
@@ -374,10 +482,18 @@ public static class WeaponCatalog {
     WeaponGrip.HandFrame(hero.Visual.animator,out gripPos,out gripRot,out palm); // after the fingers close
     handPosition=gripPos;handRotation=gripRot;
    }
-   if(draw>=1f){transform.SetPositionAndRotation(handPosition,handRotation);return;}
-   Sheath(out var pos,out var rot);
-   transform.position=Vector3.Lerp(pos,handPosition,draw);
-   transform.rotation=Quaternion.Slerp(rot,handRotation,draw);
+   if(draw>=1f){transform.SetPositionAndRotation(handPosition,handRotation);}
+   else{
+    Sheath(out var pos,out var rot);
+    transform.position=Vector3.Lerp(pos,handPosition,draw);
+    transform.rotation=Quaternion.Slerp(rot,handRotation,draw);
+   }
+   if(offhandModel&&leftHand){
+    if(draw>=.1f){
+     offhandModel.gameObject.SetActive(true);
+     offhandModel.SetPositionAndRotation(leftHand.position,leftHand.rotation);
+    }else offhandModel.gameObject.SetActive(false);
+   }
   }
   static Transform FindHand(CharacterVisual visual){
    if(visual&&visual.animator){var hand=visual.animator.GetBoneTransform(HumanBodyBones.RightHand);if(hand)return hand;}

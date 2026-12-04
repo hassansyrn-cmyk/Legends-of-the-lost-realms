@@ -1,0 +1,50 @@
+{
+    "generatedAt": "2026-12-04T17:59:23.3116078Z",
+    "totalResourcesMb": 543.36,
+    "estimatedBaseAabMb": 153.9,
+    "baseBudgetMb": 130.0,
+    "packs": [
+        {
+            "packId": "base_core",
+            "label": "Core Engine + Verdant Kingdom",
+            "delivery": "InstallTime",
+            "realm": 0,
+            "estimatedMb": 153.90438724336622
+        },
+        {
+            "packId": "pack_realm_2_dunes",
+            "label": "Burning Dunes (Ch 5-7)",
+            "delivery": "InstallTime",
+            "realm": 1,
+            "estimatedMb": 20.5
+        },
+        {
+            "packId": "pack_realm_3_frozen",
+            "label": "Frozen Peaks (Ch 8-10)",
+            "delivery": "FastFollow",
+            "realm": 2,
+            "estimatedMb": 23.0
+        },
+        {
+            "packId": "pack_realm_4_ember",
+            "label": "Emberfall (Ch 11-15)",
+            "delivery": "FastFollow",
+            "realm": 3,
+            "estimatedMb": 25.5
+        },
+        {
+            "packId": "pack_realm_5_storm",
+            "label": "Stormveil Expanse (Ch 16-20)",
+            "delivery": "OnDemand",
+            "realm": 4,
+            "estimatedMb": 30.19
+        },
+        {
+            "packId": "pack_realm_6_astral",
+            "label": "Astral Ruins & Endgame (Ch 21-25)",
+            "delivery": "OnDemand",
+            "realm": 5,
+            "estimatedMb": 32.2
+        }
+    ]
+}

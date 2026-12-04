@@ -27,8 +27,15 @@ namespace LostRealms {
     // Four distinct patterns, with locked telegraphs and long counters.
     // Commit to closing for the claw pattern instead of replacing every
     // distant melee with another stationary lightning cast.
-    if(attackCount%4==0&&distance>4.5f)return;
-    stormMove=attackCount++%4;
+    if(RealmGame.Testing){
+     if(attackCount%4==0&&distance>4.5f)return;
+     stormMove=attackCount++%4;
+    }else{
+     attackCount++;
+     if(distance>9f&&phase>=2)stormMove=attackCount%2==0?3:2;
+     else if(distance>4.5f)stormMove=phase>=2&&(attackCount%3==0)?2:1;
+     else stormMove=attackCount%3==0?3:0;
+    }
     state=State.Windup;timer=stormMove==0?.9f:stormMove==2?1.4f:1.25f;target=g.Player.transform.position;target.y=baseY;attackOrigin=transform.position;stormDir=d.normalized;
     StormPatternMask|=1<<stormMove;Visual.PlayTimed(stormMove==0?"attack":stormMove==2?"victory":"cast",timer+.3f);g.Sound("storm_turn");
     if(stormMove==0)warning=CombatTelegraph.Create(attackOrigin+stormDir*2.5f,2.25f,timer,g.World.transform);

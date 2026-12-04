@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using UnityEngine;
 using System.Collections;
 using System.IO;
@@ -275,3 +276,4 @@ g.LoadLevel(15);yield return new WaitForSeconds(.4f);g.Player.Warp(g.World.Route
   }
  }
 }
+#endif

@@ -19,15 +19,16 @@ namespace LostRealms {
   public static string LastReaction{get;private set;}="";
   public float Poise{get;private set;}
   public float MaxPoise{get;private set;}
-  float poiseRegenAt,brokenUntil,launchedAt;bool launched;
+  float poiseRegenAt,brokenUntil,launchedAt,airSuspendUntil;bool launched,slamLanding;
   public bool Broken=>Health>0&&RealmGame.I&&RealmGame.I.Elapsed<brokenUntil;
   public bool Burning=>RealmGame.I&&RealmGame.I.Elapsed<burnUntil;
   public bool Frozen=>RealmGame.I&&RealmGame.I.Elapsed<freezeUntil;
   public bool Airborne=>launched;
+  protected bool AirSuspended=>RealmGame.I&&RealmGame.I.Elapsed<airSuspendUntil;
   void InitPoise(){
    var g=RealmGame.I;int level=g?g.Level:1,realm=g?g.Realm:0;
-   MaxPoise=Boss?16f+realm*4f:Kind==14?8f:Affix!=0?5.5f:3.4f+level*.1f;
-   if(Kind>=22&&!Boss)MaxPoise*=1.6f;
+   MaxPoise=Boss?18f+realm*5f:Kind==14?9f:Affix!=0?6f:3.4f+level*.2f;
+   if(Kind>=22&&!Boss)MaxPoise*=1.45f;
    Poise=MaxPoise;
   }
   public void PoiseHit(float amount){
@@ -50,6 +51,16 @@ namespace LostRealms {
    DamageTip.Show(transform.position+Vector3.up*(top+.45f),"BROKEN!",new Color(1f,.78f,.25f));
    g.Sound("parry_clang");g.HitStopFeel(.07f,.1f);
    if(g.CameraRig)g.CameraRig.Shake=Mathf.Max(g.CameraRig.Shake,.18f);
+   if(g.Save!=null&&BuildProgression.HasCapstone(g.Save,1,g.CurrentWeapon)){
+    Pulse.Create(transform.position+Vector3.up*.3f,4.2f,new Color(1f,.62f,.25f),.45f);
+    Vfx.Play("ga_vfx_Shockwave_01",transform.position+Vector3.up*.25f,Quaternion.identity,1.1f);
+    DamageTip.Show(transform.position+Vector3.up*(top+.85f),"EARTHBREAKER!",new Color(1f,.65f,.2f));
+    var ebFoes=g.RentEnemySnapshot();
+    try{for(int ei=0;ei<ebFoes.Count;ei++){
+     var other=ebFoes[ei];if(!other||other==this||other.Health<=0)continue;
+     if((other.transform.position-transform.position).sqrMagnitude<=4.2f*4.2f){other.ApplyDamage(2.2f);other.PoiseHit(1.5f);}
+    }}finally{g.ReturnEnemySnapshot(ebFoes);}
+   }
    if(!RealmGame.Testing)g.TriggerTip(512,Application.isMobilePlatform?"Guard BROKEN! Tap BLADE next to the dizzy foe to EXECUTE it.":"Guard BROKEN! Press J next to the dizzy foe to EXECUTE it.",5f);
   }
   public void ConsumeBreak(){brokenUntil=0f;poseUntil=0f;Poise=MaxPoise;CombatStatusFx.Ensure(this).Dizzy(0f);}
@@ -61,6 +72,17 @@ namespace LostRealms {
     launched=false;
     KenneyPuff.Burst(transform.position+Vector3.up*.1f,new Color(.6f,.55f,.46f),10,.9f);
     if(Visual){var f=Visual.GetComponent<EnemyFlinch>();if(f)f.Hit(-transform.forward,2.5f,false);}
+    if(slamLanding){
+     slamLanding=false;
+     Pulse.Create(transform.position+Vector3.up*.1f,2.5f,new Color(1f,.78f,.35f),.32f);
+     KenneyPuff.Burst(transform.position+Vector3.up*.15f,new Color(.75f,.68f,.55f),16,1.3f);
+     if(g.CameraRig)g.CameraRig.Shake=Mathf.Max(g.CameraRig.Shake,.22f);
+     var slamFoes=g.RentEnemySnapshot();
+     try{for(int si=0;si<slamFoes.Count;si++){
+      var other=slamFoes[si];if(!other||other==this||other.Boss||other.Health<=0)continue;
+      if((other.transform.position-transform.position).sqrMagnitude<=2.4f*2.4f)other.ApplyDamage(1.5f);
+     }}finally{g.ReturnEnemySnapshot(slamFoes);}
+    }
    }
    if(Visual)Visual.Freeze=Frozen&&!Boss;
   }
@@ -74,6 +96,20 @@ namespace LostRealms {
    if(state!=State.Dead)Stun(Mathf.Max(.75f,up*.11f));
    if(Visual){var f=Visual.GetComponent<EnemyFlinch>();if(f)f.Hit(dir,up*1.4f,false);}
   }
+  public void AirSuspend(float upVel){
+   if(Boss||Health<=0||!Controller||!Controller.enabled)return;
+   if(Kind==31&&AstralWard)return;
+   verticalVelocity=Mathf.Max(verticalVelocity,upVel);
+   launched=true;launchedAt=RealmGame.I.Elapsed;airSuspendUntil=RealmGame.I.Elapsed+.45f;
+   if(state!=State.Dead)Stun(.55f);
+   if(Visual){var f=Visual.GetComponent<EnemyFlinch>();if(f)f.Hit(-transform.forward,upVel,false);}
+  }
+  public void SlamDown(){
+   if(Boss||Health<=0||!Controller||!Controller.enabled)return;
+   if(Kind==31&&AstralWard)return;
+   verticalVelocity=-15f;launched=true;launchedAt=RealmGame.I.Elapsed-.15f;airSuspendUntil=0f;slamLanding=true;
+   if(state!=State.Dead)Stun(.95f);
+  }
   public void FreezeFor(float seconds){
    if(Health<=0||(Kind==31&&AstralWard))return;
    CancelNamedSignature();
@@ -84,31 +120,40 @@ namespace LostRealms {
   void ElementalReaction(int power,bool wasBurning,bool wasFrozen,ref float real){
    if(!Reactions||power<0||power>2)return;
    var g=RealmGame.I;float top=Boss?2.6f:1.8f;
+   float fireBonus=(g.Save!=null&&BuildProgression.Has(g.Save,8)?1.15f:1f)*(g.Save!=null&&BuildProgression.HasSet2(g.Save,0)?1.30f:1f);
    if(power==0&&wasFrozen){
-    freezeUntil=0f;real*=2f;React("MELT",new Color(1f,.6f,.3f));
+    freezeUntil=0f;real*=2f*fireBonus;React("MELT",new Color(1f,.6f,.3f));
     KenneyPuff.Burst(transform.position+Vector3.up*1f,new Color(.92f,.95f,1f),16,1.2f);
     Vfx.Play("ga_vfx_Explosion_02",transform.position+Vector3.up*.9f,Quaternion.identity,Boss?1.1f:.75f);
+    if(g.Save!=null&&BuildProgression.HasSet2(g.Save,0)){
+     var mfFoes=g.RentEnemySnapshot();
+     try{for(int mi=0;mi<mfFoes.Count;mi++){var fe=mfFoes[mi];if(!fe||fe==this||fe.Health<=0)continue;if((fe.transform.position-transform.position).sqrMagnitude<=3.6f*3.6f){fe.IgniteRelic();fe.ApplyDamage(1.2f);}}}finally{g.ReturnEnemySnapshot(mfFoes);}
+    }
    }else if(power==1&&wasBurning){
     burnUntil=0f;React("STEAM BURST",new Color(.85f,.95f,1f));
     KenneyPuff.Burst(transform.position+Vector3.up*1f,new Color(.95f,.97f,1f),26,1.8f);
-    foreach(var e in g.Enemies.ToArray()){
-     if(!e||e==this||e.Health<=0)continue;
+    bool freezeSteam=g.Save!=null&&BuildProgression.HasSet4(g.Save,1);
+    var steamFoes=g.RentEnemySnapshot();
+    try{for(int si=0;si<steamFoes.Count;si++){
+     var e=steamFoes[si];if(!e||e==this||e.Health<=0)continue;
      if((e.transform.position-transform.position).sqrMagnitude>3.4f*3.4f)continue;
-     if(!e.Boss)e.Stun(1.1f);e.ApplyDamage(1.2f);
-    }
-    if(!Boss)Stun(1.1f);
+     if(!e.Boss)e.Stun(1.1f);if(freezeSteam)e.FreezeFor(e.Boss?1f:2.5f);e.ApplyDamage(1.2f);
+    }}finally{g.ReturnEnemySnapshot(steamFoes);}
+    if(!Boss)Stun(1.1f);if(freezeSteam)FreezeFor(Boss?1f:2.5f);
    }else if(power==2&&wasBurning){
     React("FIRESTORM",new Color(1f,.55f,.2f));
     Vfx.Play("ga_vfx_Tornado_01",transform.position,Quaternion.identity,Boss?1.2f:.85f);
     Vfx.Play("ga_vfx_Flames_01",transform.position+Vector3.up*.6f,Quaternion.identity,.9f);
-    real*=1.35f;
-    foreach(var e in g.Enemies.ToArray()){
-     if(!e||e==this||e.Health<=0)continue;
+    real*=1.35f*fireBonus;
+    float scorchDmg=g.Save!=null&&BuildProgression.HasSet2(g.Save,0)?1.6f:1f;
+    var fireFoes=g.RentEnemySnapshot();
+    try{for(int fi=0;fi<fireFoes.Count;fi++){
+     var e=fireFoes[fi];if(!e||e==this||e.Health<=0)continue;
      if((e.transform.position-transform.position).sqrMagnitude>4.6f*4.6f)continue;
-     e.IgniteRelic();e.ApplyDamage(1f);
-    }
+     e.IgniteRelic();e.ApplyDamage(scorchDmg);
+    }}finally{g.ReturnEnemySnapshot(fireFoes);}
    }
-   void React(string name,Color c){ReactionCount++;LastReaction=name;DamageTip.Show(transform.position+Vector3.up*(top+.3f),name+"!",c);g.Sound("impact");if(g.CameraRig)g.CameraRig.Shake=Mathf.Max(g.CameraRig.Shake,.2f);}
+   void React(string name,Color c){ReactionCount++;LastReaction=name;CombatStyle.Record("reaction",18f);DamageTip.Show(transform.position+Vector3.up*(top+.3f),name+"!",c);g.Sound("impact");if(g.CameraRig)g.CameraRig.Shake=Mathf.Max(g.CameraRig.Shake,.2f);}
   }
  }
 

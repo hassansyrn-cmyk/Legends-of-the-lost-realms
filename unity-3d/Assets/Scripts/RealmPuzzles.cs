@@ -154,7 +154,13 @@ namespace LostRealms {
    int bit=Mathf.Clamp((Level-1)*2+Index,0,62);long mask=1L<<bit;
    bool first=(g.Save.puzzleSolved&mask)==0;
    int gems=3+Level/4;RealmPickup.Drop(at+Vector3.up*.7f,gems);
-   if(first){int gold=20+Level*3;g.Save.puzzleSolved|=mask;g.Save.coins+=gold;g.Persist();DamageTip.Show(at+Vector3.up*1.9f,"+"+gold+" GOLD",new Color(1f,.85f,.3f));}
+   if(first){
+    int gold=20+Level*3;g.Save.puzzleSolved|=mask;g.Save.coins+=gold;g.Save.realmShards+=3;
+    var table=ChestSystem.RealmCacheWeapons;
+    int idx=(Mathf.Max(0,g.Realm)*2+(Type%2))%table.Length;
+    ChestSystem.GrantCuratedWeapon(g,table[idx],"Realm Cache");
+    g.Persist();DamageTip.Show(at+Vector3.up*1.9f,"+"+gold+" GOLD  +3 SHARDS",new Color(1f,.85f,.3f));
+   }
    if(g.Player){g.Player.Health=Mathf.Min(g.Player.MaxHealth,g.Player.Health+1);g.Player.AddBurst(35f);}
    g.Sound("gem");
   }

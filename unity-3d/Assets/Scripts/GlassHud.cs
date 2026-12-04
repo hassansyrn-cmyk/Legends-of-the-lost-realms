@@ -19,7 +19,8 @@ namespace LostRealms {
   public const float IdleDimAfter=4f,IdleDimFactor=.7f;
   static readonly Dictionary<string,Texture2D> textures=new Dictionary<string,Texture2D>();
   static float lastUse=-100f,alpha=1f,combatUntil=-100f,nextFoeScan;
-  public static float Alpha=>alpha;
+  public static float CustomOpacity=1f;
+  public static float Alpha=>alpha*Mathf.Clamp(CustomOpacity,.35f,1f);
 
   public static void NoteUse(){lastUse=Time.unscaledTime;}
   public static bool Ready{get{if(!On)return false;try{return Tex("circle")&&Tex("ringThin");}catch{On=false;return false;}}}
@@ -36,10 +37,11 @@ namespace LostRealms {
    alpha=Mathf.MoveTowards(alpha,target,Time.unscaledDeltaTime*(target>alpha?6f:1.1f));
   }
 
-  // Map a 1280x720 virtual rect to a round screen-pixel square (GUI.matrix must be identity while drawing).
+  // Map a 1280x720 virtual rect to a round screen-pixel square inside ResponsiveUi safe-area (GUI.matrix must be identity).
   static Rect Round(Rect v,float scale=1f){
-   float sx=Screen.width/1280f,sy=Screen.height/720f;
-   float d=v.height*sy*scale;Vector2 c=new Vector2(v.center.x*sx,v.center.y*sy);
+   float sc=ResponsiveUi.Scale;
+   float d=v.height*sc*scale;
+   Vector2 c=new Vector2(ResponsiveUi.OffsetX+v.center.x*sc,ResponsiveUi.OffsetY+v.center.y*sc);
    return new Rect(c.x-d*.5f,c.y-d*.5f,d,d);
   }
 
@@ -124,7 +126,7 @@ namespace LostRealms {
   static Rect Inset(Rect r,float f){float d=r.width*f;return new Rect(r.x+d,r.y+d,r.width-d*2,r.height-d*2);}
   static void Draw(Rect r,string kind,Color c){
    var t=Tex(kind);if(!t)return;
-   c.a*=alpha;GUI.color=c;GUI.DrawTexture(r,t,ScaleMode.ScaleToFit,true);
+   c.a*=alpha*Mathf.Clamp(CustomOpacity,.35f,1f);GUI.color=c;GUI.DrawTexture(r,t,ScaleMode.ScaleToFit,true);
   }
 
   // ---- SDF glyph kit (from OpenWorldUITheme.BuildShape / Distance) ----
@@ -208,6 +210,18 @@ namespace LostRealms {
       return Mathf.Min(d,Arc(p,new Vector2(.12f,-.56f),.2f,.07f,-180f,90f));
      }
     case "g_pause":return Mathf.Min(Seg(p,new Vector2(-.3f,-.55f),new Vector2(-.3f,.55f),.12f),Seg(p,new Vector2(.3f,-.55f),new Vector2(.3f,.55f),.12f));
+    case "g_grapple":{
+      float tip=Poly(p,new[]{new Vector2(.42f,.82f),new Vector2(.82f,.42f),new Vector2(.18f,.18f)});
+      float shaft=Seg(p,new Vector2(-.72f,-.72f),new Vector2(.32f,.32f),.09f);
+      float ring=Mathf.Abs((p-new Vector2(-.54f,-.54f)).magnitude-.22f)-.07f;
+      return Mathf.Min(tip,Mathf.Min(shaft,ring));
+     }
+    case "g_lock":{
+      float ring=Mathf.Abs(len-.66f)-.07f;
+      float c=Mathf.Min(Seg(p,new Vector2(-.86f,0f),new Vector2(-.42f,0f),.07f),Seg(p,new Vector2(.42f,0f),new Vector2(.86f,0f),.07f));
+      c=Mathf.Min(c,Mathf.Min(Seg(p,new Vector2(0f,-.86f),new Vector2(0f,-.42f),.07f),Seg(p,new Vector2(0f,.42f),new Vector2(0f,.86f),.07f)));
+      return Mathf.Min(Mathf.Min(ring,c),len-.18f);
+     }
     default:return 1f;
    }
   }

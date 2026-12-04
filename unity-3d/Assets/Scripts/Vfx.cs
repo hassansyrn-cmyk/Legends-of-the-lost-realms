@@ -20,14 +20,14 @@ namespace LostRealms {
    if(cache.TryGetValue(key,out var prefab)){if(prefab)return prefab;if(ReferenceEquals(prefab,null))return null;}
    var source=Resources.Load<GameObject>("VFX/"+key);
    if(source){
-    if(!templates){var root=new GameObject("VFX templates");root.SetActive(false);Object.DontDestroyOnLoad(root);templates=root.transform;}
+    if(!templates){var root=new GameObject("VFX templates");root.SetActive(false);if(Application.isPlaying)Object.DontDestroyOnLoad(root);else root.hideFlags=HideFlags.DontSave;templates=root.transform;}
     prefab=Object.Instantiate(source,templates);prefab.name=key;Repair(prefab);
    }
    cache[key]=prefab;return prefab;
   }
   public static GameObject Play(string key,Vector3 pos,Quaternion rotation=default,float scale=1f,Transform parent=null){
    var prefab=Load(key);if(!prefab)return null;
-   Transform host=parent?parent:(RealmGame.I?RealmGame.I.World.transform:null);
+   Transform host=parent?parent:(RealmGame.I?RealmGame.I.SceneRoot:null);
    if(rotation==default)rotation=Quaternion.identity;
    var go=Object.Instantiate(prefab,pos,rotation,host);
    go.transform.localScale=Vector3.one*scale;
@@ -109,8 +109,10 @@ namespace LostRealms {
  // Used for projectile impacts and other small soft bursts a shared VFX key
  // would be overkill for. Missing texture degrades to a no-op like Vfx.Play.
  public sealed class KenneyPuff:MonoBehaviour {
-  static Mesh quad;static Texture2D smoke;
-  Vector3 vel;float age,life,grow;Material mat;
+  static Mesh quad;static Texture2D smoke;static Material sharedMat;static readonly int ColorId=Shader.PropertyToID("_Color");
+  Vector3 vel;float age,life,grow;Color color;MeshRenderer mr;MaterialPropertyBlock mpb;
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics(){sharedMat=null;smoke=null;}
   static Mesh Quad(){
    if(quad)return quad;
    var m=new Mesh{name="Puff quad"};
@@ -121,24 +123,30 @@ namespace LostRealms {
   public static void Burst(Vector3 pos,Color color,int count=10,float scale=1f){
    if(!smoke)smoke=Resources.Load<Texture2D>("VFX/Textures/smoke_04");
    if(!smoke||!Camera.main)return;
+   if(!sharedMat){sharedMat=new Material(Shader.Find("Sprites/Default")){name="Kenney puff shared",mainTexture=smoke};}
    for(int i=0;i<count;i++){
-    var go=new GameObject("Kenney puff");go.transform.SetParent(RealmGame.I?RealmGame.I.World.transform:null,false);go.transform.position=pos+Random.insideUnitSphere*.25f*scale;
+    var go=new GameObject("Kenney puff");go.transform.SetParent(RealmGame.I?RealmGame.I.SceneRoot:null,false);go.transform.position=pos+Random.insideUnitSphere*.25f*scale;
     var p=go.AddComponent<KenneyPuff>();p.life=Random.Range(.45f,.8f);p.grow=Random.Range(1.2f,2.2f)*scale;
     p.vel=Vector3.up*Random.Range(.6f,1.8f)+Random.insideUnitSphere*Random.Range(.8f,2f)*scale;
-    p.mat=new Material(Shader.Find("Sprites/Default"));p.mat.mainTexture=smoke;
-    Color c=color;c.a=.85f;p.mat.color=c;
+    p.color=color;p.mpb=new MaterialPropertyBlock();
     go.AddComponent<MeshFilter>().sharedMesh=Quad();
-    var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=p.mat;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;mr.receiveShadows=false;
+    var mr=go.AddComponent<MeshRenderer>();mr.sharedMaterial=sharedMat;mr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;mr.receiveShadows=false;
+    p.mr=mr;p.ApplyAlpha(.85f);
     go.transform.localScale=Vector3.one*Random.Range(.35f,.6f)*scale;
     go.transform.rotation=Camera.main.transform.rotation;
    }
   }
+  void ApplyAlpha(float alpha){
+   if(!mr)return;
+   mpb.SetColor(ColorId,new Color(color.r,color.g,color.b,alpha));
+   mr.SetPropertyBlock(mpb);
+  }
   void Update(){
-   age+=Time.deltaTime;if(age>=life){if(mat)Destroy(mat);Destroy(gameObject);return;}
+   age+=Time.deltaTime;if(age>=life){Destroy(gameObject);return;}
    transform.position+=vel*Time.deltaTime;vel*=1f-Time.deltaTime*2.2f;
    transform.localScale+=Vector3.one*grow*Time.deltaTime;
    if(Camera.main)transform.rotation=Camera.main.transform.rotation;
-   if(mat){var c=mat.color;c.a=.85f*(1f-age/life);mat.color=c;}
+   ApplyAlpha(.85f*(1f-age/life));
   }
  }
 }

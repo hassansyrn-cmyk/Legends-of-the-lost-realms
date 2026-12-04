@@ -50,19 +50,21 @@ namespace LostRealms {
    var g=RealmGame.I;Vector3 point=transform.position;
    bool gale=weapon==WeaponId.OrnateCurvedBlade;
    Vfx.Play(gale?"ga_vfx_Hyperdrive_01":Slash?"eric_FX_Purple_Hit_02":weapon==WeaponId.WardenPike?"ga_vfx_Lightning_02":element==0?"ga_vfx_Explosion_02":"ga_vfx_Electricity_01",point,Quaternion.identity,Slash?.4f:element==0?.65f:.55f);
-   if(target)target.Hit(damage,gale?2:Slash?-1:element,gale||!Slash,direction);
+   if(target){float prior=target.Health;target.Hit(damage,gale?2:Slash?-1:element,gale||!Slash,direction);if(g.Player&&target.Health<prior)g.Player.NotifySpecialHit(target,prior-target.Health,1.25f,true,"special");}
    if(target&&!Slash){
     Enemy arc=null;float closest=3.5f;
-    foreach(var other in g.Enemies.ToArray()){
-     if(!other||other==target||other.Health<=0)continue;
+    var others=g.RentEnemySnapshot();
+    try{for(int oi=0;oi<others.Count;oi++){
+     var other=others[oi];if(!other||other==target||other.Health<=0)continue;
      Vector3 center=other.transform.position+Vector3.up*.85f;float d=Vector3.Distance(center,point);
      if(!Clear(point,center))continue;
-     if(element==0&&d<1.6f)other.Hit(damage*.5f,0,true,direction);
+     if(element==0&&d<1.6f){float pr=other.Health;other.Hit(damage*.5f,0,true,direction);if(g.Player&&other.Health<pr)g.Player.NotifySpecialHit(other,pr-other.Health,.9f,true,"special");}
      else if(element==2&&d<closest){closest=d;arc=other;}
-    }
+    }}finally{g.ReturnEnemySnapshot(others);}
     if(arc){
      Vector3 end=arc.transform.position+Vector3.up*.85f;
-     arc.Hit(damage*.55f,2,true,(end-point).normalized);
+     float prArc=arc.Health;arc.Hit(damage*.55f,2,true,(end-point).normalized);
+     if(g.Player&&arc.Health<prArc)g.Player.NotifySpecialHit(arc,prArc-arc.Health,.9f,true,"special");
      var link=new GameObject("Thunder arc");link.transform.SetParent(g.World.transform,false);
      var line=link.AddComponent<LineRenderer>();line.sharedMaterial=material;line.positionCount=7;line.startWidth=.08f;line.endWidth=.025f;
      for(int i=0;i<7;i++)line.SetPosition(i,Vector3.Lerp(point,end,i/6f)+(i==0||i==6?Vector3.zero:Vector3.up*(i%2==0?.16f:-.16f)));

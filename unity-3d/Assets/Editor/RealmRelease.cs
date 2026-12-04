@@ -35,7 +35,9 @@ public static class RealmRelease {
   var target=NamedBuildTarget.Android;
   string oldStore=PlayerSettings.Android.keystoreName,oldAlias=PlayerSettings.Android.keyaliasName;
   bool oldCustom=PlayerSettings.Android.useCustomKeystore;
+  var oldSubtarget=EditorUserBuildSettings.androidBuildSubtarget;
   try {
+   LostRealms.RuntimeCollisionImports.Repair();
    PlayerSettings.SetApplicationIdentifier(target,"com.manus.lostrealms3d");
    PlayerSettings.bundleVersion=version;PlayerSettings.Android.bundleVersionCode=code;
    PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel26;
@@ -46,6 +48,7 @@ public static class RealmRelease {
    PlayerSettings.Android.minifyRelease=true;
    PlayerSettings.Android.useCustomKeystore=true;PlayerSettings.Android.keystoreName=keystore;
    PlayerSettings.Android.keyaliasName=alias;PlayerSettings.Android.keystorePass=storePass;PlayerSettings.Android.keyaliasPass=keyPass;
+   EditorUserBuildSettings.androidBuildSubtarget=MobileTextureSubtarget.ASTC;
    EditorUserBuildSettings.buildAppBundle=true;EditorUserBuildSettings.development=false;
    EditorUserBuildSettings.androidCreateSymbols=AndroidCreateSymbols.Public;
    Directory.CreateDirectory("Builds/Android");
@@ -58,6 +61,7 @@ public static class RealmRelease {
   } finally {
    PlayerSettings.Android.keystorePass="";PlayerSettings.Android.keyaliasPass="";
    PlayerSettings.Android.keystoreName=oldStore;PlayerSettings.Android.keyaliasName=oldAlias;PlayerSettings.Android.useCustomKeystore=oldCustom;
+   EditorUserBuildSettings.androidBuildSubtarget=oldSubtarget;
    AssetDatabase.SaveAssets();
   }
  }

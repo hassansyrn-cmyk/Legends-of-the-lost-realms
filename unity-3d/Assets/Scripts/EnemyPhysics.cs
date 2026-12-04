@@ -32,7 +32,8 @@ namespace LostRealms {
    if(!Controller.enabled)return;
    float dt=Time.fixedDeltaTime;bool grounded=Grounded;
    if(grounded&&verticalVelocity<0){verticalVelocity=-2f;falling=false;baseY=transform.position.y;}
-   verticalVelocity=Mathf.Max(-20f,verticalVelocity-(Mathf.Abs(verticalVelocity)<1.5f?11f:23f)*dt);
+   float gRate=Mathf.Abs(verticalVelocity)<1.5f?11f:23f;if(AirSuspended)gRate*=.35f;
+   verticalVelocity=Mathf.Max(-20f,verticalVelocity-gRate*dt);
    float response=desiredMotion.sqrMagnitude<.001f?22f:grounded?18f:8f;
    horizontalMotion=Vector3.MoveTowards(horizontalMotion,desiredMotion,response*dt);
    // Perf: a grounded, idle enemy far from Aster has nothing to resolve; CharacterController.Move

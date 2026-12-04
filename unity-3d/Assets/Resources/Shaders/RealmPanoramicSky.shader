@@ -12,6 +12,7 @@
    CGPROGRAM
    #pragma vertex vert
    #pragma fragment frag
+   #pragma target 3.0
    #include "UnityCG.cginc"
 
    sampler2D _MainTex;
@@ -37,10 +38,15 @@
 
    fixed4 frag(v2f i) : SV_Target {
     float3 d = normalize(i.dir);
-    // Spherical equirectangular projection (360x180)
-    float u = atan2(d.x, -d.z) / (2.0 * 3.14159265359) + 0.5 + (_Rotation / 360.0);
+    // Spherical equirectangular projection (360x180) with dual-phase derivatives to eliminate atan2 mip seam.
+    float uRaw = atan2(d.x, -d.z) / 6.28318530718;
+    float rot = _Rotation / 360.0;
+    float u = frac(uRaw + 0.5 + rot);
+    float uAlt = frac(uRaw + rot);
     float v = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265359 + 0.5;
-    fixed4 col = tex2D(_MainTex, float2(u, v));
+    float2 duvDx = float2(abs(ddx(u)) < abs(ddx(uAlt)) ? ddx(u) : ddx(uAlt), ddx(v));
+    float2 duvDy = float2(abs(ddy(u)) < abs(ddy(uAlt)) ? ddy(u) : ddy(uAlt), ddy(v));
+    fixed4 col = tex2Dgrad(_MainTex, float2(u, v), duvDx, duvDy);
     col.rgb *= _Tint.rgb * _Exposure;
     return col;
    }

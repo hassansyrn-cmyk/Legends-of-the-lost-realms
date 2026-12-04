@@ -7,16 +7,39 @@ namespace LostRealms {
   void ShowRewardedAd(Action onRewardEarned, Action onAdClosed = null);
  }
 
- // High-fidelity simulated rewarded ad provider ready for replacement with Google AdMob or Unity Ads.
+ // Production adapter facade: delegates to registered AdMob / LevelPlay provider when installed,
+ // honors Supporter Crown ad-free unlock & UMP consent state, and falls back cleanly in local/Editor builds.
  public static class RewardedAdManager {
   public static bool IsShowing { get; private set; }
   public static float TimeRemaining { get; private set; }
   public const float AdDuration = 4.0f;
 
+  static IRewardedAdService registeredService;
   static Action onReward;
   static Action onClosed;
 
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+  static void ResetStatics() {
+   registeredService = null;
+   IsShowing = false;
+   TimeRemaining = 0f;
+   onReward = null;
+   onClosed = null;
+  }
+
+  public static void RegisterService(IRewardedAdService service) => registeredService = service;
+
   public static void ShowRewardedAd(Action rewardEarned, Action adClosed = null) {
+   var g = RealmGame.I;
+   bool ownedViaStore = !RealmGame.Testing && PlatformServices.Store.IsOwned(LocalStoreService.SupporterSku);
+   if (g != null && g.Save != null && (g.Save.supporterPackOwned || ownedViaStore)) {
+    rewardEarned?.Invoke();
+    return;
+   }
+   if (registeredService != null && registeredService.IsReady) {
+    registeredService.ShowRewardedAd(rewardEarned, adClosed);
+    return;
+   }
    onReward = rewardEarned;
    onClosed = adClosed;
    TimeRemaining = AdDuration;
@@ -86,7 +109,7 @@ namespace LostRealms {
 
    GameLanguage.Label(new Rect(card.x + 20, card.y + 30, card.width - 40, 32), "✦ UNLOCK THE FULL EXPEDITION ✦", titleC);
    GUI.color = new Color(0.85f, 0.92f, 0.98f);
-   GameLanguage.Label(new Rect(card.x + 30, card.y + 80, card.width - 60, 60), "Master 49 unique elemental blades, spears, and axes.\nConquer 15 floating island chapters and vanquish all four realm titans.", labelC);
+   GameLanguage.Label(new Rect(card.x + 30, card.y + 80, card.width - 60, 60), "Master 48 unique weapons across four fighting styles.\nConquer 25 chapters across six lost realms and vanquish every guardian.", labelC);
    GUI.color = new Color(0.38f, 0.95f, 0.7f);
    GameLanguage.Label(new Rect(card.x + 30, card.y + 160, card.width - 60, 30), "Thank you for supporting Legends of the Lost Realms!", labelC);
    GUI.color = Color.white;

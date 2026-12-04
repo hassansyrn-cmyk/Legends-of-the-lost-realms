@@ -13,10 +13,13 @@ namespace LostRealms {
   PlayableGraph idleGraph;
   AnimationClipPlayable idle;
   float idleTime;
+  public float TurntableYaw {get;private set;}=-18f;
   public int Skin {get;private set;}=-1;
   public Texture Frame=>frame;
   public string Error {get;private set;}
   public double IdleTime=>idle.IsValid()?idle.GetTime():0;
+  public void RotateBy(float deltaDeg){TurntableYaw=Mathf.Repeat(TurntableYaw+deltaDeg,360f);if(model)model.transform.localRotation=Quaternion.Euler(0f,TurntableYaw,0f);}
+  public void ResetTurntable(){TurntableYaw=-18f;if(model)model.transform.localRotation=Quaternion.Euler(0f,TurntableYaw,0f);}
 
   public void Show(SkinDefinition outfit){
    if(Skin==(int)outfit.Id&&model)return;
@@ -71,6 +74,7 @@ namespace LostRealms {
    if(!idleGraph.IsValid()||!previewCamera||!model)return;
    // Paused gameplay has timeScale=0; this display owns an independent clock.
    idleTime=(idleTime+Time.unscaledDeltaTime)%Mathf.Max(.01f,idle.GetAnimationClip().length);
+   model.transform.localRotation=Quaternion.Euler(0f,TurntableYaw,0f);
    idle.SetTime(idleTime);idleGraph.Evaluate(0);previewCamera.Render();
   }
   void ClearModel(){

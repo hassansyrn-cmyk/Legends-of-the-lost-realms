@@ -38,6 +38,10 @@ namespace LostRealms {
      if((new Vector2(p.transform.position.x-point.x,p.transform.position.z-point.z)).sqrMagnitude<rsq&&Mathf.Abs(p.transform.position.y-point.y)<1.8f)return true;
     foreach(var w in world.GetComponentsInChildren<SawTrap>())
      if((new Vector2(w.transform.position.x-point.x,w.transform.position.z-point.z)).sqrMagnitude<rsq&&Mathf.Abs(w.transform.position.y-point.y)<1.8f)return true;
+    foreach(var f in world.GetComponentsInChildren<FireBar>())
+     if((new Vector2(f.transform.position.x-point.x,f.transform.position.z-point.z)).sqrMagnitude<rsq&&Mathf.Abs(f.transform.position.y-point.y)<1.8f)return true;
+    foreach(var l in world.GetComponentsInChildren<ArcaneLaser>())
+     if((new Vector2(l.transform.position.x-point.x,l.transform.position.z-point.z)).sqrMagnitude<rsq&&Mathf.Abs(l.transform.position.y-point.y)<1.8f)return true;
     return false;
    }
    public static bool Near(Bounds b,Vector3 p,float radius){
@@ -55,6 +59,8 @@ namespace LostRealms {
     foreach(var spike in world.GetComponentsInChildren<SpikeTrap>()){spaces.Add(spike.transform.position);radii.Add(2.3f);}
     foreach(var blade in world.GetComponentsInChildren<FloorBladeTrap>()){spaces.Add(blade.transform.position);radii.Add(2.3f);}
     foreach(var saw in world.GetComponentsInChildren<SawTrap>()){spaces.Add(saw.transform.position);radii.Add(2.0f);}
+    foreach(var bar in world.GetComponentsInChildren<FireBar>()){spaces.Add(bar.transform.position);radii.Add(2.3f);}
+    foreach(var laser in world.GetComponentsInChildren<ArcaneLaser>()){spaces.Add(laser.transform.position);radii.Add(2.3f);}
    var gate=world.transform.Find("Realm gate");
    var next=stage==6?RouteIsland(world,4):null;
    foreach(var prop in world.GetComponentsInChildren<Transform>()){
