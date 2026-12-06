@@ -64,7 +64,7 @@ namespace LostRealms {
      LastShape="overhead";
      Quaternion rot=Quaternion.LookRotation(fwd)*Quaternion.Euler(0f,0f,90f)*Quaternion.Euler(0f,0f,step%2==0?-12f:12f);
      Spawn(Crescent(),chest+fwd*.25f,rot,Vector3.one*r*(finisher||charged?1.15f:1f),c,.2f,-38f,1.12f);
-     Vfx.Play(Vfx.Slash(power),chest+fwd*.45f,Quaternion.LookRotation(fwd)*Quaternion.Euler(0,0,90f),finisher?1.2f:.95f);
+     Vfx.PlayAccent(Vfx.Slash(power),chest+fwd*.45f,Quaternion.LookRotation(fwd)*Quaternion.Euler(0,0,90f),finisher?1.2f:.95f);
      break;}
     case "unarmed":{
      LastShape="punch";
@@ -80,7 +80,7 @@ namespace LostRealms {
      float size=r*(finisher?1.25f:charged?1.3f:1f);
      Spawn(Crescent(),chest+fwd*.15f,rot,Vector3.one*size,c,finisher||charged?.24f:.17f,sweep,1.12f);
      if(finisher||charged)Spawn(Crescent(),chest+fwd*.15f+Vector3.up*.08f,rot*Quaternion.Euler(0f,0f,10f),Vector3.one*size*.82f,Color.Lerp(c,Color.white,.55f),.2f,sweep*1.15f,1.08f);
-     Vfx.Play(Vfx.Slash(power),chest+fwd*.45f,Quaternion.LookRotation(fwd)*Quaternion.Euler(0,0,roll),finisher||charged?1.25f:.95f);
+     Vfx.PlayAccent(Vfx.Slash(power),chest+fwd*.45f,Quaternion.LookRotation(fwd)*Quaternion.Euler(0,0,roll),finisher||charged?1.25f:.95f);
      break;}
    }
   }

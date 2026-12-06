@@ -272,7 +272,7 @@ namespace LostRealms {
     node.gameObject.SetActive(false);
    }
    Game.Tell(node.name.Replace("Adventure ","")+" RESTORED. "+Counter,4f);
-   if(Ready){Game.Tell(Objective,5f);if(level==6)Game.Tell("Temple keys recovered. Stand by a return passage to travel between the two clearings.",5f);}
+   if(Ready&&!Game.VerdantGuidanceActive){Game.Tell(Objective,5f);if(level==6)Game.Tell("Temple keys recovered. Stand by a return passage to travel between the two clearings.",5f);}
   }
   void Hint(string hint){if(hint==lastHint)return;lastHint=hint;if(hint!=null)Game.Tell(hint,4f);}
   internal static bool NearPointOrModel(Vector3 playerPos,Transform t,float range){
@@ -283,7 +283,7 @@ namespace LostRealms {
   bool Near(Transform t,float range)=>NearPointOrModel(Game.Player.transform.position,t,range);
   void Update(){
    var g=Game;if(!g||!g.Player||g.Screen!=GameScreen.Playing)return;
-   string hint=null;foreach(var node in Nodes)if(!node.Completed&&Near(node.transform,3f)){
+   string hint=null;if(!g.VerdantGuidanceActive)foreach(var node in Nodes)if(!node.Completed&&Near(node.transform,3f)){
     bool guarded=node.Guards.Exists(e=>e&&e.Health>0);
     hint=guarded?"Defeat the guards to restore this point.":Definition.Ordered&&node.Order!=CompletedCount?"Restore the marked objectives in order. "+Definition.Instruction:node.Element>=0&&g.Player.Power!=node.Element?"Select "+new[]{"EMBER","FROST","GALE"}[node.Element]+" using the power selector above.":"Stand still beside "+node.name.Replace("Adventure ","")+" to restore it.";break;
    }
@@ -296,6 +296,8 @@ namespace LostRealms {
     RewardClaimed=true;BuildProgression.OnSecret(g,level);g.Coins+=GoldReward;g.Gems+=GemReward;g.Sound("upgrade");
      Vfx.Play("ga_vfx_LootDrop_01",secretPoint.position+Vector3.up*.6f,Quaternion.identity,1.0f);
      if(secretPoint)secretPoint.gameObject.SetActive(false);
+    hint=null;
+    if(level!=1||!GrantVerdantCacheRelic(g))
      g.Tell(Definition.Secret+" discovered: +"+GoldReward+" Gold, +"+GemReward+" Gems. Finish the chapter to bank rewards.",5f);
    }
    if(level==6&&Ready&&g.Elapsed>=shortcutCooldown){
@@ -310,13 +312,30 @@ namespace LostRealms {
    }
    Hint(hint);
   }
+
+  static bool GrantVerdantCacheRelic(RealmGame game){
+   if(!BuildProgression.Unlock(game,0))return false;
+   for(int slot=0;slot<BuildProgression.UnlockedRelicSlots(game.Save);slot++){
+    if(BuildProgression.GetSlot(game.Save,slot)>=0||!BuildProgression.Equip(game.Save,0,slot))continue;
+    game.Persist();
+    game.Tell("Dawn Sigil equipped. A perfect parry restores 8 extra Energy.",6f);
+    return true;
+   }
+   game.Tell("Dawn Sigil found. Equip it in Mastery & Relics.",6f);
+   return true;
+  }
  }
  public sealed class ExpansionNode:MonoBehaviour {
   public ExpansionChapter Owner;public int Order,Element=-1;public bool Completed,WaveStarted;public float DwellTime=.85f;public readonly List<Enemy> Guards=new List<Enemy>();float dwell;
+  internal bool InRestorationRange(Hero hero)=>ExpansionChapter.NearPointOrModel(hero.transform.position,transform,1.65f);
+  internal static bool SteadyForRestoration(Hero hero)=>hero.Grounded&&hero.HorizontalSpeed<.5f;
+  float RestorationDuration(Progress save)=>DwellTime*BuildProgression.ChannelMultiplier(save);
+  internal float RestorationProgress(Progress save)=>1-InteractionCountdown.Fraction(dwell,RestorationDuration(save));
   void Update(){var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||Completed||!g.Player)return;// Leaving the node (or it becoming invalid) resets the channel; a knock or stumble while still on it only
    // pauses it. A dart or wind hit used to reset a 2.5 s ritual to zero (chapter 13 node 2 sits in range of one).
-   bool onNode=Owner.CanActivate(this)&&ExpansionChapter.NearPointOrModel(g.Player.transform.position,transform,1.65f);bool steady=g.Player.Grounded&&g.Player.HorizontalSpeed<.5f;
-   if(!onNode)dwell=0;else if(steady)dwell+=Time.deltaTime;float duration=DwellTime*BuildProgression.ChannelMultiplier(g.Save);InteractionCountdown.Report(transform,dwell,duration,"RESTORING");if(dwell>=duration)Owner.Complete(this);}
+   bool onNode=Owner.CanActivate(this)&&InRestorationRange(g.Player);
+   if(!onNode)dwell=0;else if(SteadyForRestoration(g.Player))dwell+=Time.deltaTime;
+   float duration=RestorationDuration(g.Save);InteractionCountdown.Report(transform,dwell,duration,"RESTORING");if(dwell>=duration)Owner.Complete(this);}
   public void MarkRestored(){ObjectiveRestoration.Activate(gameObject);}
 
  }

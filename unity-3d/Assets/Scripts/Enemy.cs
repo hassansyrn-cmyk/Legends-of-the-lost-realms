@@ -49,6 +49,8 @@ namespace LostRealms {
    public int BossPhase=>phase;
    // True while a strike is telegraphed — drives the off-screen danger arrows.
    public bool Telegraphing=>state==State.Windup;public bool Striking=>state==State.Attack;
+   internal bool HasMeleeWarning=>Telegraphing&&warning&&UsesMeleeStrike;
+   internal bool UsesMeleeStrike=>!Boss&&!Ranged&&Kind!=1&&Kind!=12;
    // Notice beat (open world NoticeBeat): the spotter startles back and calls "!" so the player reads who saw them.
    public static int Startles{get;private set;}
    public static float ComputeMaxHealth(int kind,bool boss,int level,int realm){
@@ -116,7 +118,7 @@ namespace LostRealms {
    }
    void Update(){var game=RealmGame.I;if(game.Screen!=GameScreen.Playing)return;float dt=Time.deltaTime;
    desiredMotion=Vector3.zero;
-   if(state==State.Dead)return;
+   if(state==State.Dead||game.HeartwoodIsWaiting(this))return;
    TickCombatV2(dt);
    if(falling){CancelNamedSignature();return;}
    TickBomberKnockbackCollision();
@@ -177,7 +179,7 @@ namespace LostRealms {
       Visual.PlayTimed("attack",timer+(Boss?.45f:.25f));}
      if(distance>22){ReleaseToken();state=State.Patrol;timer=0;}break;
     case State.Windup:
-     if(!Boss&&distance<4.2f&&game.Level<=3)game.TriggerTip(1,"Enemy strike incoming! Press L / PARRY to deflect & stun!",4.5f);
+     if(!Boss&&distance<4.2f&&game.Level<=3&&!game.UsesVerdantDefenseCue(this))game.TriggerTip(1,"Enemy strike incoming! Press L / PARRY to deflect & stun!",4.5f);
      TickBomberWindup();
      Visual.Play("attack");Glow(new Color(1,.2f,.13f),.51f);if(timer<=0){ClearGlow();if(warning)Destroy(warning);state=State.Attack;timer=Boss?.45f:.25f;CommitAttack();}break;
     case State.Attack:
@@ -257,7 +259,7 @@ namespace LostRealms {
    }
    public void IgniteRelic(){if(Health<=0||(Kind==31&&AstralWard))return;burnUntil=RealmGame.I.Elapsed+3f;burnTick=RealmGame.I.Elapsed+.7f;}
    public void Hit(float damage,int power,bool elemental,Vector3 knockDir=default,bool guardBreak=false){
-    if(Health<=0||!gameObject.activeInHierarchy)return;
+    if(Health<=0||!gameObject.activeInHierarchy||(RealmGame.I&&RealmGame.I.HeartwoodIsWaiting(this)))return;
     if(Kind==31&&AstralWard){DamageTip.Show(transform.position+Vector3.up*2,"WARD — MATCH THE FOCUS",new Color(.7f,.5f,1));return;}
     RealmGame.I?.ComboHit();
     bool wasBurning=Burning,wasFrozen=Frozen,trueElemental=elemental; // statuses before this blow (elemental reactions)

@@ -8,6 +8,7 @@ namespace LostRealms {
   public string Counter=>GetComponent<RealmExploration>()?GetComponent<RealmExploration>().Status+" / "+Completed+"/"+Circuits.Count+" LINKS":Ready?"STORM GATE OPEN":Completed==Circuits.Count?"REGENT REMAINS":"CIRCUITS "+Completed+"/"+Circuits.Count;
   public string Objective=>Ready?"The gate has awakened. Find its light on your field map.":"Explore the islands in every direction. Find three gate keys and restore the three conductor courts. Use the field map to retrace your steps.";
   Transform memory;float memoryDwell,rodDwell,rodCooldown;int nearbyRod=-1;bool rodMustExit;float hintAt;
+  internal bool ConductorReady=>RealmGame.I.Elapsed>=rodCooldown&&!rodMustExit;
   public void AddCircuit(Transform island,int count,int id){var c=island.gameObject.AddComponent<StormCircuit>();c.Owner=this;c.Index=id;c.Build(count);Circuits.Add(c);}
   public void AddMemory(Transform island){memory=StormArt.Place("MemoryPlaque",island,Vector3.zero,Vector3.one*1.1f,true).transform;}
   public void AddArenaRods(Transform island){foreach(var p in new[]{new Vector3(-8,0,-5),new Vector3(8,0,-5),new Vector3(-8,0,5),new Vector3(8,0,5)})ArenaRods.Add(StormArt.Place("Conductor",island,p,Vector3.one,true).transform);}
@@ -35,6 +36,17 @@ namespace LostRealms {
   public Vector3 BeamDirection(int relay,int choice){var d=Target(relay)-Relays[relay].position;d.y=0;return Quaternion.Euler(0,(choice-CorrectFor(relay))*70,0)*d.normalized;}
   public Vector3 PadPosition(int relay,int choice)=>Relays[relay].position+new Vector3((choice-1)*1.15f,.035f,-1.5f);
   public bool Guarded=>RealmGame.I.Enemies.Exists(e=>e&&e.Health>0&&!e.Boss&&Vector3.Distance(e.transform.position,transform.position)<7.5f);
+  internal bool TryBlockingGuard(Vector3 position,out Enemy guard){
+   guard=null;
+   float best=float.MaxValue;
+   foreach(var foe in RealmGame.I.Enemies){
+    if(!foe||foe.Health<=0||foe.Boss||(foe.transform.position-transform.position).sqrMagnitude>=7.5f*7.5f)continue;
+    float distance=(foe.transform.position-position).sqrMagnitude;
+    if(distance>=best)continue;
+    guard=foe;best=distance;
+   }
+   return guard;
+  }
   LineRenderer Line(GameObject obj){var l=obj.AddComponent<LineRenderer>();l.useWorldSpace=true;l.positionCount=2;l.startWidth=l.endWidth=.055f;l.sharedMaterial=StormArt.Beam;return l;}
   public void Build(int count){
    count=Mathf.Min(4,count+(Index==0?0:1));Orientations=new int[count];
@@ -67,7 +79,7 @@ namespace LostRealms {
    }}else powered=0;
    int pad=-1;for(int i=0;i<Relays.Count;i++)for(int c=0;c<3;c++)if(Vector3.Distance(g.Player.transform.position,PadPosition(i,c))<.62f)pad=i*3+c;
    if(pad<0){selected=-1;dwell=0;needsExit=false;return;}
-   if(g.Elapsed>hintAt){hintAt=g.Elapsed+2;g.Tell(Guarded?"CLEAR THE CONDUCTOR GUARDS":"FOLLOW THE LIGHT — each arrow aims its relay. Feed the next conductor, then the numbered focus.",2);}
+   if(g.Elapsed>hintAt){hintAt=g.Elapsed+2;if(!Guarded)g.Tell("FOLLOW THE LIGHT - each arrow aims its relay. Feed the next conductor, then the numbered focus.",2);}
    if(Guarded||needsExit)return;if(pad!=selected){selected=pad;dwell=0;}dwell+=Time.deltaTime;InteractionCountdown.Report(Relays[pad/3],dwell,.65f,"TURNING");if(dwell>.65f){Turn(pad/3,pad%3);needsExit=true;g.Sound("storm_turn");}
   }
   void RefreshCurrent(){

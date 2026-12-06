@@ -207,6 +207,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    if(Hub){Destroy(Hub.gameObject);Hub=null;}
    CleanupEpilogueStage();
    DialogueCard.Dismiss();
+   ResetVerdantJourney();
    if(Pacing)Pacing.Close("restarted");
    showBuild=false;showEndgame=false;showArsenal=false;arsenalPage=0;showCodex=false;showAchievements=false;showVault=false;elementWheelOpen=false;fieldMap=false;showTouchCustomizer=false;rebindingAction=-1;
    if(Audio)Audio.ClearRunSounds();
@@ -230,17 +231,21 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    // Restore the camera only after the newly-created Hero Awake path completes.
    CameraRig.Target=Player.transform;
    CameraRig.Snap();
-   if(World.IsBoss){
+   BindHeartwoodEncounter();
+   BindEncounterPilot();
+   if(World.IsBoss&&Level!=4){
     CameraRig.ZoomBias=-1.3f;
     var firstBoss=Enemies.Find(x=>x&&x.Boss&&x.Health>0);
     if(firstBoss)CameraRig.PlayCinematic(firstBoss.transform,2.8f);
    }
-   bossIntroUntil=World.IsBoss?Time.unscaledTime+4.4f:0f;
+   bossIntroUntil=World.IsBoss&&Level!=4?Time.unscaledTime+4.4f:0f;
     string stageTrack=Realm==5?(World.IsBoss?"astral_guardian_theme":"astral_theme"):Realm==4?(World.IsBoss?"storm_guardian_theme":"stormveil_theme"):World.IsBoss?"boss_battle_theme":Realm==0?"verdant_theme":Realm==1?"desert_exploration_theme":Realm==2?"frozen_exploration_theme":"emberfall_exploration_theme";SetMusic(stageTrack);
-    Screen=GameScreen.Playing; Pacing.Begin(); Tell(Astral?Astral.Objective:Storm?Storm.Objective:Adventure?Adventure.Objective:Level==1?"WASD / left stick to move. Jump twice to reach the next island.":World.IsBoss?"Break the guardian's corruption. Dodge red warnings, strike during recovery.":Titles[Level-1]+"  /  Follow the golden trail to the realm gate.",6);
+    Screen=GameScreen.Playing; Pacing.Begin();
+    if(VerdantGuidanceActive)noticeUntil=0;
+    else Tell(Astral?Astral.Objective:Storm?Storm.Objective:Adventure?Adventure.Objective:Level==1?"WASD / left stick to move. Jump twice to reach the next island.":World.IsBoss?"Break the guardian's corruption. Dodge red warnings, strike during recovery.":Titles[Level-1]+"  /  Follow the golden trail to the realm gate.",6);
     var bp=ChapterBlueprints.Get(Level);
-    if(!string.IsNullOrEmpty(bp.IntroLine))DialogueCard.Show(bp.IntroSpeaker,bp.IntroLine,Titles[Level-1],5.5f);
-    if(World.IsBoss&&!string.IsNullOrEmpty(bp.BossLine))Tell(bp.BossLine,6f);
+    if(Level!=4&&!string.IsNullOrEmpty(bp.IntroLine))DialogueCard.Show(bp.IntroSpeaker,bp.IntroLine,Titles[Level-1],5.5f);
+    if(World.IsBoss&&Level!=4&&!string.IsNullOrEmpty(bp.BossLine))Tell(bp.BossLine,6f);
   }
   void Update(){
    // Build the chapter after the menu event has finished, outside the IMGUI touch callback.
@@ -292,6 +297,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
      Cursor.visible=!playingFreeLook;
     }
     if(Screen!=GameScreen.Playing){AttackHeld=false;touch.Reset();return;} Elapsed+=Time.deltaTime; CombatStyle.Tick(Time.deltaTime); if(comboUntil>0f&&Elapsed>=comboUntil){Combo=0;comboUntil=0;}
+    UpdateVerdantLanding();
     InputBindings.SampleGameplayInput(this,out Vector2 kbPadMove,out float padYaw,out float padPitch,
      out bool jumpDown,out bool jumpHeld,out bool dashDown,out bool atkDown,out bool atkUp,out bool atkHeld,
      out bool pwrDown,out bool parryDown,out bool spellDown,out bool spellUp,out bool spellHeld,
@@ -337,6 +343,8 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    MoveInput+=touch.Move;JumpPressed|=touch.Jump;DashPressed|=touch.Dodge;CastPressed|=touch.Power;
    AttackPressed|=touch.BladePressed;AttackReleased|=touch.BladeReleased;AttackHeld|=touch.BladeHeld;ParryPressed|=touch.Parry;SpellPressed|=touch.Spell;SpellReleased|=touch.SpellReleased;SpellHeld|=touch.SpellHeld;GrapplePressed|=touch.Grapple;if(touch.LockPressed)SoftLock.ToggleHardLock();yawInput+=touch.Yaw*sens;CameraRig.PitchInput+=touch.Pitch*sens;
    MoveInput=Vector2.ClampMagnitude(MoveInput,1); CameraRig.Yaw+=yawInput;
+   UpdateHeartwoodEncounter();
+   UpdateEncounterPilot();
   }
   public void ApplyDisplaySettings(){
    if(Save==null)return;
@@ -396,6 +404,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    public string GateSealedText(){
     if(Astral)return Astral.Objective;
     if(Storm)return Storm.Objective;
+   if(TryBrimstoneRampart(out _))return "Gate sealed. Find the marked rampart on the map.";
     if(Adventure)return Adventure.SealText;
     float c=CoinsTotal>0?(float)Coins/CoinsTotal:1f,g=GemsTotal>0?(float)Gems/GemsTotal:1f,k=KillsTotal>0?(float)Kills/KillsTotal:1f;
     return $"Realm gate sealed — completion {(int)(Completion()*100f)}% (need 60%): coins {(int)(Mathf.Clamp01(c)*100f)}% • gems {(int)(Mathf.Clamp01(g)*100f)}% • foes {(int)(Mathf.Clamp01(k)*100f)}%";
@@ -473,7 +482,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
     Tell("EQUIPPED OUTFIT: "+def.Name,4f);
    }
   public void ActivateCheckpoint(Vector3 position){Checkpoint=position;CheckpointActive=true;Sound("checkpoint");Tell("Checkpoint restored. Your trail is safe.");}
-  public void Respawn(){Player.Warp(Checkpoint);RealmVeil.Reveal(.1f,.45f);Player.Health=Player.MaxHealth;Player.Energy=100;CrumblePlatform.ResetAll();Sound("respawn");Vfx.Play("ga_vfx_Portal_01",Checkpoint,Quaternion.identity,1.1f);Tell("Returned to the checkpoint.");}
+  public void Respawn(){verdantLanded=CheckpointActive;Player.Warp(Checkpoint);RealmVeil.Reveal(.1f,.45f);Player.Health=Player.MaxHealth;Player.Energy=100;CrumblePlatform.ResetAll();Sound("respawn");Vfx.Play("ga_vfx_Portal_01",Checkpoint,Quaternion.identity,1.1f);Tell("Returned to the checkpoint.");}
   public void Defeat(){if(Screen==GameScreen.Defeated)return;Pacing.Death();Screen=GameScreen.Defeated;Sound("defeat");if(CameraRig)CameraRig.ZoomBias=1.6f;}
    public void Finish(){if(Screen!=GameScreen.Playing)return;if(World.IsBoss&&Enemies.Exists(x=>x&&x.Boss&&x.Health>0)){Tell("Defeat the guardian to open this gate.");return;}
     // Anti-skip: the gate only opens at 60%+ completion (coins/gems/foes).
@@ -489,6 +498,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
     var medal=EndgameSystem.MedalFor(Level,Elapsed);
     if(Level==1){BuildProgression.Unlock(this,0);if(Save.weapons!=null&&!Save.weapons.Contains(0))Save.weapons.Add(0);}
     BuildProgression.OnChapterCleared(this,Level);
+    if(Trial)Trial.BankChapterReward();
     Save.coins+=Coins+EarnedStars*10;Save.gems+=Gems;Save.unlocked=Mathf.Max(Save.unlocked,Mathf.Min(Campaign.Chapters,Level+1));Persist();Pacing.Close("completed");Screen=GameScreen.Complete;BeginStarReveal();ResponsiveUi.TriggerStarCascade(EarnedStars);ResponsiveUi.ShowBanner($"{Titles[Level-1]} CLEARED!  [{EndgameSystem.MedalName(medal)}]",Accent,3.2f);Sound("complete");
     RealmEventBus.Publish(new ChapterCompletedEvent(Level,EarnedStars,(int)diff,Elapsed,DamageTaken==0,(CoinsTotal<=0||Coins>=CoinsTotal)&&(GemsTotal<=0||Gems>=GemsTotal)));
     PlatformServices.Achievements.UnlockAchievement($"chapter_{Level}_clear");
@@ -738,13 +748,19 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
    if(!wardrobePreview)wardrobePreview=gameObject.AddComponent<WardrobePreview>();
    wardrobePreview.Show(SkinCatalog.Get(wardrobePreviewSkin));
   }
+  public bool ShouldDrawMenuBackdrop(){
+   bool loadingActive=(requestedChapter>0||IsLoadingChapter)&&AstralUI.Ready;
+   bool overlayModal=loadingActive||showTouchCustomizer||showDeveloperPrompt||confirmNewJourney||showEndgame||((showBuild||showSkins||showArsenal||showCodex||showVault||showAchievements)&&(Screen==GameScreen.Settings||Screen==GameScreen.Paused));
+   bool live3D=(Screen==GameScreen.Playing||showEnding)&&!overlayModal;
+   return !live3D;
+  }
   void OnGUI(){
    LoadButtonTextures();
    // Only the in-game HUD needs a live Player; menus must draw and respond even
    // if startup level construction ever fails.
    if(Screen==GameScreen.Playing&&!Player)return;
    Styles();
-   if(UnityEngine.Screen.width>0&&UnityEngine.Screen.height>0){
+   if(ShouldDrawMenuBackdrop()&&UnityEngine.Screen.width>0&&UnityEngine.Screen.height>0){
     GUI.matrix=Matrix4x4.identity;
     Box(new Rect(0,0,UnityEngine.Screen.width,UnityEngine.Screen.height),new Color(.012f,.02f,.038f,1f));
    }
@@ -849,24 +865,31 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
      Text(886,47,127,18,"FIRST RUN",tinyC);
     }
     if(GlassHud.Ready?GlassHud.IconButton(new Rect(1035,20,120,48),"g_pause"):HudButton(new Rect(1035,20,120,48),"PAUSE"))Pause();
-    if(World)UnifiedMapHud();
-
+    var verdantStep=GetVerdantGuidance(out var verdantDestination);
+    if(World)UnifiedMapHud(verdantStep,verdantDestination);
+    bool verdant=verdantStep!=VerdantStep.Inactive;
+    bool showVerdantIntro=TryGetVerdantIntroBounds(verdantStep,out var verdantIntroCard);
     // Active Trial / Objective Tracker card
+    if(verdant){
+     DrawVerdantGuidance(verdantStep,verdantDestination);
+     DrawVerdantCacheHint(verdantStep);
+    }
     if(Trial&&(Trial.Active||Trial.Completed)){
-     Panel(24,174,270,44);
-     Text(34,180,250,18,Trial.Title,small);
-     Text(34,198,250,16,Trial.Status,tinyC);
-    }else if(Adventure&&!Adventure.Ready){
+     float trialY=verdant?298:174;
+     Panel(24,trialY,270,44);
+     Text(34,trialY+6,250,18,Trial.Title,small);
+     Text(34,trialY+24,250,16,Trial.Status,tinyC);
+    }else if(!verdant&&!heartwoodGuardian&&!EncounterPilotHasCue&&Adventure&&!Adventure.Ready){
      Panel(24,174,270,38);
      Text(34,182,250,22,Adventure.Counter,small);
     }
 
-     foreach(var foe in Enemies){if(!foe||!foe.gameObject.activeInHierarchy||foe.Boss||foe.Health<=0||Vector3.Distance(Player.transform.position,foe.transform.position)>12)continue;Vector3 v=Camera.main.WorldToViewportPoint(foe.transform.position+Vector3.up*(foe.Kind==6?2.9f:2.1f));float x=v.x*1280,y=(1-v.y)*720;if(v.z<=0||y<175||y>540||x<45||x>1235)continue;Color weakCol=AccessibilityUi.ElementColor(foe.WeakElement);Box(new Rect(x-34,y,68,7),new Color(.03f,.07f,.08f,.85f));Box(new Rect(x-40,y,5,7),weakCol);Box(new Rect(x-33,y+1,66*Mathf.Clamp01(foe.Health/foe.MaxHealth),5),weakCol);Text(x-54,y-4,16,16,AccessibilityUi.ElementSymbol(foe.WeakElement),tinyC);
+     foreach(var foe in Enemies){if(!foe||!foe.gameObject.activeInHierarchy||foe.Boss||foe.Health<=0||IsMarkedPilotOracle(foe)||Vector3.Distance(Player.transform.position,foe.transform.position)>12)continue;Vector3 v=Camera.main.WorldToViewportPoint(foe.transform.position+Vector3.up*(foe.Kind==6?2.9f:2.1f));float x=v.x*1280,y=(1-v.y)*720;if(v.z<=0||y<175||y>540||x<45||x>1235)continue;Color weakCol=AccessibilityUi.ElementColor(foe.WeakElement);Box(new Rect(x-34,y,68,7),new Color(.03f,.07f,.08f,.85f));Box(new Rect(x-40,y,5,7),weakCol);Box(new Rect(x-33,y+1,66*Mathf.Clamp01(foe.Health/foe.MaxHealth),5),weakCol);Text(x-54,y-4,16,16,AccessibilityUi.ElementSymbol(foe.WeakElement),tinyC);
       if(Enemy.PoiseSystem&&foe.MaxPoise>0f){bool broken=foe.Broken;Box(new Rect(x-34,y+8,68,4),new Color(.03f,.07f,.08f,.8f));Box(new Rect(x-33,y+9,66*(broken?1f:Mathf.Clamp01(foe.Poise/foe.MaxPoise)),2),broken?new Color(1f,.8f,.3f,.6f+.4f*Mathf.Sin(Time.unscaledTime*10f)):new Color(.95f,.93f,.85f,.8f));if(broken)Text(x-52,y-22,104,18,"EXECUTE! "+InputBindings.Prompt(GameAction.Attack,Save),tinyC);}}
     // Boss Bar
     var boss=Enemies.Find(x=>x&&x.Boss&&x.Health>0);
     if(Crypt&&Crypt.Active&&Crypt.Room==4)boss=Crypt.Foes.Find(x=>x&&x.gameObject.activeInHierarchy&&x.Health>0);
-    if(boss&&Vector3.Distance(Player.transform.position,boss.transform.position)<32){
+    if(boss&&!HeartwoodIsWaiting(boss)&&Vector3.Distance(Player.transform.position,boss.transform.position)<32){
      Panel(418,122,472,60);
      Text(438,128,432,26,boss.Kind==31?"FRACTURE KEEPER / PHASE "+boss.BossPhase+" / "+(boss.AstralWard?WardNames[boss.BossPhase-1]+" WARD":"EXPOSED"):boss.DisplayName+(boss.Boss?"   PHASE "+boss.BossPhase+"/3":"   OATHKEEPER'S VIGIL"),small);
      HudMeter(new Rect(438,160,432,14),Mathf.Clamp01(boss.Health/boss.MaxHealth),new Color(.85f,.18f,.22f));
@@ -890,9 +913,18 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
      GUI.color=Color.white;
     }
 
-    if(Time.unscaledTime<noticeUntil){
-     Panel(260,192,760,62);
-     Text(282,204,716,48,Notice,small);
+    DrawHeartwoodCue();
+    DrawEncounterPilot();
+    if(Time.unscaledTime<noticeUntil&&!HeartwoodRevealActive){
+     if(verdant||heartwoodGuardian||Level==12||Level==13||Level==18||Level==23){
+      if(TryGetVerdantNoticeBounds(verdantIntroCard,out var noticeCard)){
+       Panel(noticeCard.x,noticeCard.y,noticeCard.width,noticeCard.height);
+       Text(noticeCard.x+15,noticeCard.y+6,334,45,Notice,small);
+      }
+     }else{
+      Panel(260,192,760,62);
+      Text(282,204,716,48,Notice,small);
+     }
     }
 
     // Off-screen danger arrows: pulsing diamonds on the screen edge point at
@@ -939,7 +971,7 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
     // Trial box removed per user request for uncluttered playfield.
 
     AccessibilityUi.DrawIndicators(this,tinyC);
-    if(Player.HasGrappleTarget&&Camera.main){
+    if(Player.HasGrappleTarget&&Camera.main&&(verdantStep!=VerdantStep.Crossing||Player.GrappleIsCombat)){
      Vector3 gv=Camera.main.WorldToViewportPoint(Player.GrappleIndicatorPos);
      if(gv.z>0f&&gv.x>.04f&&gv.x<.96f&&gv.y>.06f&&gv.y<.94f){
       float gx=gv.x*1280f,gy=(1f-gv.y)*720f;
@@ -994,7 +1026,8 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
     if(InSanctumHub)Hub.DrawHUD(this,smallC,tinyC,MenuGold,MenuBlue);
     if(Rift&&Rift.Active)Rift.DrawHUD(this,titleC,smallC,tinyC);
     if(Pantheon&&Pantheon.Active)Pantheon.DrawHUD(this,titleC,smallC,tinyC);
-    DialogueCard.DrawGUI(this,avatarAster,small,tinyC,MenuGold,MenuBlue);
+    if(showVerdantIntro)DrawVerdantIntro(verdantIntroCard);
+    else if(!verdant&&!EncounterPilotHasCue)DialogueCard.DrawGUI(this,avatarAster,small,tinyC,MenuGold,MenuBlue);
     if(!Application.isMobilePlatform){
      string promptBar=$"Move   •   {InputBindings.Prompt(GameAction.Jump,Save)} Jump   •   {InputBindings.Prompt(GameAction.Dash,Save)} Dash   •   {InputBindings.Prompt(GameAction.Attack,Save)} Attack   •   {InputBindings.Prompt(GameAction.Power,Save)} Power   •   {InputBindings.Prompt(GameAction.Parry,Save)} Parry   •   {InputBindings.Prompt(GameAction.Spell,Save)} Spell   •   {InputBindings.Prompt(GameAction.Grapple,Save)} Grapple   •   {InputBindings.Prompt(GameAction.LockOn,Save)} Lock   •   {InputBindings.Prompt(GameAction.FieldMap,Save)} Map";
      Text(100,685,1080,24,promptBar,tinyC);
@@ -1396,7 +1429,14 @@ public static readonly string[] Realms={"VERDANT KINGDOM","BURNING DUNES","FROZE
      if(Level==Campaign.Chapters)ShowEnding();else LoadLevel(Level+1);
     }
     if(MenuButton(new Rect(355,412,570,52),"MAIN MENU",iconMainMenu)){showArsenal=false;Audio.Suspend(false);Time.timeScale=1;Screen=GameScreen.Menu;}
+    if(Trial&&Trial.RelicBanked)Text(355,467,570,25,"Duelist Knot banked. Equip it in Mastery & Relics.",tinyC);
    }else if(Screen==GameScreen.Paused){
+    var pausedObjective=GetVerdantGuidance(out var pausedDestination);
+    if(World&&!InSanctumHub){
+     var pausedMap=new Rect(976,220,282,346);
+     if(World.Exploration)DrawExpandedExplorationMap(pausedMap,World.Exploration);
+     else if(NavigationRoute.Count>=2)DrawExpandedRouteMap(pausedMap,pausedObjective,pausedDestination);
+    }
     Text(355,222,570,34,"Your journey is paused. All progress is safe.",smallC);
     if(MenuButton(new Rect(355,258,570,54),"RESUME JOURNEY",iconResume,primary:true))Resume();
     if(MenuButton(new Rect(355,320,280,44),"ARSENAL",iconArsenal)){showArsenal=true;arsenalPage=0;arsenalReturn=GameScreen.Paused;Sound("power_select");}

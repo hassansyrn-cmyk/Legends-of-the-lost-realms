@@ -147,9 +147,9 @@ namespace LostRealms {
    "REALM BURST fills 15% faster from combat."
   };
   public static readonly string[] RelicSources = {
-   "Finish Mosslight Trail.",
+   "Find the Explorer's Cache or finish Mosslight Trail.",
    "Defeat the Waterfall Sentinel in chapter 2.",
-   "Defeat the Rootbound Duelist in chapter 3.",
+   "Defeat the Rootbound Duelist or bank Brimstone's Trial of Resolve.",
    "Defeat the Burial Chamber Warden in chapter 6.",
    "Defeat the Crystal Sentinel in chapter 9.",
    "Defeat the Rampart Hexer in chapter 12.",

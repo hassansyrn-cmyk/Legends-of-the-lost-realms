@@ -14,7 +14,15 @@ namespace LostRealms {
   public Vector3 ShrinePosition=>shrine.position;
   public string Title=>Kind==TrialKind.Hunt?"TRIAL OF COURAGE":Kind==TrialKind.Echoes?"ECHOES OF THE REALM":Kind==TrialKind.Resolve?"TRIAL OF RESOLVE":"ELEMENTAL ATTUNEMENT";
   public string Objective=>Kind==TrialKind.Hunt?"Defeat 4 enemies":Kind==TrialKind.Echoes?"Recover 3 luminous echoes":Kind==TrialKind.Resolve?"Deflect or perfectly dodge 3 incoming attacks":"Land 4 weakness hits (match the enemy pip)";
-  public string Status=>Completed?"RESTORED  /  +"+GoldReward+" GOLD  +2 GEMS":Active?Objective+"  "+Count+"/"+Goal:"Stand beside the trial shrine to begin";
+  public string Status=>Completed?(CanBankDuelistKnot?"Clear the chapter to bank the Duelist Knot.":"RESTORED  /  +"+GoldReward+" GOLD  +2 GEMS")
+   :Active?Objective+"  "+Count+"/"+Goal:CanBankDuelistKnot?"Trial reward: Duelist Knot": "Stand beside the trial shrine to begin";
+  public bool RelicBanked {get;private set;}
+  bool CanBankDuelistKnot=>level==12&&Kind==TrialKind.Resolve&&Game&&Game.Save!=null&&!Game.Save.relics.Contains(2);
+  internal void BankChapterReward(){
+   if(!Completed||!CanBankDuelistKnot)return;
+   Game.Save.relics.Add(2);
+   RelicBanked=true;
+  }
   int level;float dwell;Transform shrine;GameObject shrineVisual;
   readonly List<TrialEcho> echoes=new List<TrialEcho>();
   RealmGame Game=>RealmGame.I;
@@ -97,7 +105,7 @@ namespace LostRealms {
   public void Begin(){
    if(Active||Completed)return;Active=true;
    foreach(var e in echoes)if(e)e.gameObject.SetActive(true);
-   Game.Tell(Title+"  /  "+Objective+". Reward: "+GoldReward+" gold + 2 gems.",5f);
+   Game.Tell(CanBankDuelistKnot?"Complete the trial and clear the chapter to bank the Duelist Knot.":Title+"  /  "+Objective+". Reward: "+GoldReward+" gold + 2 gems.",5f);
    Game.Sound("checkpoint");Vfx.Play("eric_FX_LightPillar",shrine.position,Quaternion.identity,1.2f);Vfx.Play("ga_vfx_Shockwave_01",shrine.position,Quaternion.identity,1.2f);Vfx.Play("ga_vfx_Sparks_01",shrine.position+Vector3.up*1f,Quaternion.identity,1.2f);
   }
   public void EnemyDefeated(){if(Kind==TrialKind.Hunt)Advance();}
@@ -109,6 +117,7 @@ namespace LostRealms {
    Count=Mathf.Min(Goal,Count+1);if(Count<Goal){Game.Tell(Title+"  /  "+Count+"/"+Goal+" — "+Objective,2.5f);return;}
    Completed=true;Active=false;Game.Coins+=GoldReward;Game.Gems+=2;
    Game.Sound("upgrade");Game.Tell(Title+" RESTORED  /  +"+GoldReward+" gold +2 gems. Finish the chapter to bank them.",5f);
+   if(CanBankDuelistKnot)Game.Tell("Clear the chapter to bank the Duelist Knot.",5f);
    DamageTip.Show(Game.Player.transform.position+Vector3.up*2f,"TRIAL COMPLETE",new Color(1f,.85f,.4f));
    Vfx.Play("eric_FX_LightPillar",shrine.position,Quaternion.identity,1.8f);Vfx.Play("ga_vfx_LootDrop_01",shrine.position+Vector3.up*1f,Quaternion.identity,1.5f);Vfx.Play("eric_FX_LootDrop_Blue",Game.Player.transform.position,Quaternion.identity,1.2f);
    if(shrineVisual){

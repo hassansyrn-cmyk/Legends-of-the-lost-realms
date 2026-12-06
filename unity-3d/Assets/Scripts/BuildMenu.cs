@@ -278,7 +278,8 @@ namespace LostRealms {
    string eqLook=Save.visualSkin>=0?$" (Look: {SkinCatalog.Get(Save.VisualSkinIndex).Name})":"";
    MenuCard(new Rect(210,174,860,72),true);
    BuildText(new Rect(228,182,824,22),"CURRENT BUILD",15,MenuGold);
-   BuildText(new Rect(228,206,824,34),$"Weapon: {eqWeapon}  •  Outfit: {CurrentSkin.Name}{eqLook}  •  Relics: {SlotStr(0)} / {SlotStr(1)} / {SlotStr(2)} / {SlotStr(3)}",13,Color.white);
+   BuildText(new Rect(228,202,824,21),$"Weapon: {eqWeapon}  •  Outfit: {CurrentSkin.Name}{eqLook}  •  Relics: {SlotStr(0)} / {SlotStr(1)} / {SlotStr(2)} / {SlotStr(3)}",13,Color.white);
+   BuildText(new Rect(228,224,824,18),ReplayTactic(Save,Save.equippedWeapon,Save.relicA,Save.relicB,Save.relicC,Save.relicD),13,MenuBlue);
 
    for(int i=0;i<3;i++){
     var l=Save.loadouts[i];
@@ -290,7 +291,8 @@ namespace LostRealms {
      string wName=l.weapon>=0?WeaponCatalog.Get(l.weapon).Name:"Bare Fists";
      string sName=SkinCatalog.Get(l.skin).Name+(l.visualSkin>=0?$" (Look: {SkinCatalog.Get(l.visualSkin).Name})":"");
      string rText=$"{RelicShort(l.relicA)}, {RelicShort(l.relicB)}, {RelicShort(l.relicC)}, {RelicShort(l.relicD)}";
-     BuildText(new Rect(228,ly+38,490,56),$"Weapon: {wName}  •  Outfit: {sName}\nRelics: {rText}",13,Color.white);
+     BuildText(new Rect(228,ly+35,490,43),$"Weapon: {wName}  •  Outfit: {sName}\nRelics: {rText}",13,Color.white);
+     BuildText(new Rect(228,ly+78,490,20),ReplayTactic(Save,l.weapon,l.relicA,l.relicB,l.relicC,l.relicD),12,MenuBlue);
     }else{
      BuildText(new Rect(228,ly+40,490,46),"Save your current weapon, outfit, transmog & relics here for one-tap switching.",13,new Color(.68f,.72f,.8f));
     }
@@ -300,6 +302,21 @@ namespace LostRealms {
     if(l.saved&&MenuButton(new Rect(902,ly+26,154,50),"EQUIP",primary:true,smallBtn:true,st:tinyC)){
      if(BuildProgression.ApplyLoadout(this,i)){Sound("upgrade");Tell($"Equipped Loadout {i+1}!",3f);}else Sound("power_fail");
     }
+   }
+  }
+
+  internal static string ReplayTactic(Progress save,int weapon,int a,int b,int c,int d){
+   bool Equipped(int id)=>save.relics.Contains(id)&&(a==id||b==id||
+    (BuildProgression.UnlockedRelicSlots(save)>=3&&c==id)||(BuildProgression.UnlockedRelicSlots(save)>=4&&d==id));
+   if(weapon<0)return "Stay close and finish quick combos.";
+   var definition=WeaponCatalog.Get(weapon);
+   switch(BuildProgression.Path(definition)){
+    case 1:return Equipped(1)?"Charge heavy swings to break poise and ignite foes."
+     :BuildProgression.HasTierPerk(save,1,2,1,definition)?"Use Mastery-boosted poise damage to break guards.":"Charge heavy swings to break poise.";
+    case 2:return "Control distance with the tip of your polearm.";
+    case 3:return "Stay close and finish quick combos.";
+    default:return Equipped(2)||BuildProgression.Perk(save,0,1,definition)?"Parry and riposte for bonus damage."
+     :Equipped(0)?"Perfect parries restore extra Energy.":"Parry the strike, then answer with a riposte.";
    }
   }
 

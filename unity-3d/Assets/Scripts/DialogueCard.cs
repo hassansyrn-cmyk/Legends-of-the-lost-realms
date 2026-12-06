@@ -8,6 +8,12 @@ namespace LostRealms {
 
   public static bool Active => hideAt > Time.unscaledTime && !string.IsNullOrEmpty(currentLine);
 
+  internal static bool TryGetActiveLine(out string speaker, out string line) {
+   speaker = currentSpeaker;
+   line = currentLine;
+   return Active;
+  }
+
   public static void Show(string speaker, string line, string badge = "", float duration = 5.5f, bool forceInTest = false) {
    if (string.IsNullOrEmpty(line)) return;
    if (RealmGame.Testing && !forceInTest) return;

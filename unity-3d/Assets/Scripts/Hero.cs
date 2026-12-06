@@ -569,6 +569,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    if(g.Save!=null)g.Save.lifetimeParries++;
    g.HitStop(.14f,.08f);g.CameraRig.Shake=.35f;g.Sound("impact");g.Sound("parry_clang");g.Haptic();
    BuildEffects.PerfectDefense(true);
+   g.RegisterVerdantPractice();
    Energy=Mathf.Min(100,Energy+25+RealmGame.I.Save.tempoRank*5);counterUntil=g.Elapsed+2.4f;
    HitSpark.Burst(transform.position+Vector3.up*.95f,-transform.forward,new Color(1f,.96f,.72f),32);
    DamageTip.Show(transform.position+Vector3.up*1.95f,"PARRY! RIPOSTE OPEN!",new Color(1f,.94f,.6f));
@@ -1426,9 +1427,15 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    // camera eases back a little and slides its focus part of the way toward them, so the fight stays on screen.
    // Sampled 4x a second; guardians frame wider. CombatFraming=false restores the plain follow.
    public static bool CombatFraming=true;
-   Vector3 combatShift,combatShiftTarget;float combatPull,combatPullTarget,nextCombatSample;Hero hero;
+   Vector3 combatShift,combatShiftTarget;float combatPull,combatPullTarget,nextCombatSample,gorgeAngle;Hero hero;
    public void ResetBehindPlayer(){if(Target){Yaw=Target.eulerAngles.y;Pitch=14f;pitchIdleTime=0f;}}
-   public void PlayCinematic(Transform focus,float duration){if(RealmGame.Testing||!focus||duration<=0f)return;cineFocus=focus;cineDuration=duration;cineUntil=Time.unscaledTime+duration;}
+   bool heartwoodShot;
+   public void PlayCinematic(Transform focus,float duration){if(RealmGame.Testing||!focus||duration<=0f)return;heartwoodShot=false;cineFocus=focus;cineDuration=duration;cineUntil=Time.unscaledTime+duration;}
+   internal void PlayHeartwoodReveal(Transform focus,float duration){
+    PlayCinematic(focus,duration);
+    heartwoodShot=true;
+   }
+   internal void CancelCinematic(){cineUntil=0;cineFocus=null;heartwoodShot=false;}
    void SampleCombat(){
     if(Time.unscaledTime<nextCombatSample)return;nextCombatSample=Time.unscaledTime+.25f;
     combatShiftTarget=Vector3.zero;combatPullTarget=0f;
@@ -1451,7 +1458,7 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
     combatShiftTarget=Vector3.ClampMagnitude(shift,boss?2.2f:1.4f);
     combatPullTarget=boss?2f:Mathf.Min(1.6f,.7f+.3f*n);
    }
-   public void Snap(){combatShift=combatShiftTarget=Vector3.zero;combatPull=combatPullTarget=0f;initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=RealmGame.I!=null?Mathf.Clamp(RealmGame.I.Save.cameraFov,50f,75f):58f;kick=Vector3.zero;Pitch=14f;PitchInput=0f;pitchIdleTime=0f;cineUntil=0f;cineFocus=null;}
+   public void Snap(){combatShift=combatShiftTarget=Vector3.zero;combatPull=combatPullTarget=gorgeAngle=0f;initialized=false;velocity=Vector3.zero;currentDist=8.3f;ZoomBias=0f;currentFov=RealmGame.I!=null?Mathf.Clamp(RealmGame.I.Save.cameraFov,50f,75f):58f;kick=Vector3.zero;Pitch=14f;PitchInput=0f;pitchIdleTime=0f;cineUntil=0f;cineFocus=null;}
    public void Kick(Vector3 dir,float amount){if(RealmGame.I&&!RealmGame.I.Save.shake)return;if(dir.sqrMagnitude>.001f)kick+=dir.normalized*amount;}
    void LateUpdate(){
     if(!Target)return;ZoomBias=Mathf.MoveTowards(ZoomBias,0f,Time.deltaTime*1.4f);kick=Vector3.MoveTowards(kick,Vector3.zero,Time.deltaTime*1.6f);Vector3 targetFocus=Target.position+Vector3.up*1.35f;
@@ -1468,12 +1475,26 @@ var skin=SkinCatalog.Get(RealmGame.I!=null?RealmGame.I.Save.equippedSkin:0);
    else{if(hero&&hero.Grounded)groundY=Mathf.Lerp(groundY,Target.position.y,Time.deltaTime*14f);targetFocus.y=groundY+1.35f+Mathf.Clamp(Target.position.y-groundY,0,1.5f)*.18f;currentFocus=Vector3.Lerp(currentFocus,targetFocus+combatShift,1-Mathf.Exp(-Time.deltaTime*10));}
    Vector3 lookTarget=currentFocus+Vector3.up*0.2f;
    float effectiveYaw=Yaw,effectivePitch=Pitch;
+   var realm=RealmGame.I;
+   if(realm&&realm.TryGorgeCameraFocus(out var hazard)){
+    lookTarget+=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(hazard-Target.position,Vector3.up)*.22f,1.4f);
+    gorgeAngle=Mathf.MoveTowards(gorgeAngle,9f,Time.deltaTime*20f);
+   }else gorgeAngle=Mathf.MoveTowards(gorgeAngle,0f,Time.deltaTime*20f);
+   effectivePitch=Mathf.Min(42f,Pitch+gorgeAngle);
    if(Time.unscaledTime<cineUntil&&cineFocus){
     float k=1f-(cineUntil-Time.unscaledTime)/Mathf.Max(.01f,cineDuration);
     float blend=Mathf.Sin(k*Mathf.PI);
-    lookTarget=Vector3.Lerp(lookTarget,cineFocus.position+Vector3.up*1.8f,blend);
-    effectiveYaw=Yaw+blend*24f;
-    effectivePitch=Mathf.Lerp(Pitch,18f,blend);
+    if(heartwoodShot){
+     Vector3 approach=cineFocus.position-Target.position;
+     float facing=Mathf.Atan2(approach.x,approach.z)*Mathf.Rad2Deg;
+     lookTarget=Vector3.Lerp(lookTarget,cineFocus.position+Vector3.up*2.15f,blend*.76f);
+     effectiveYaw=Yaw+Mathf.Clamp(Mathf.DeltaAngle(Yaw,facing),-18f,18f)*blend;
+     effectivePitch=Mathf.Lerp(Pitch,26f,blend);
+    }else{
+     lookTarget=Vector3.Lerp(lookTarget,cineFocus.position+Vector3.up*1.8f,blend);
+     effectiveYaw=Yaw+blend*24f;
+     effectivePitch=Mathf.Lerp(Pitch,18f,blend);
+    }
    }
    Vector3 dir=Quaternion.Euler(effectivePitch,effectiveYaw,0)*new Vector3(0,0.25f,-1f).normalized;float targetDist=8.0f+combatPull;
    int mask=~(1<<2);

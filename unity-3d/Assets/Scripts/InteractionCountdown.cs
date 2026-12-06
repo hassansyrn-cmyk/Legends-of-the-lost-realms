@@ -26,8 +26,10 @@ namespace LostRealms {
    localAnchor=transform.InverseTransformPoint(new Vector3(bounds.center.x,found?bounds.max.y+.35f:transform.position.y+1.5f,bounds.center.z));
   }
   void OnGUI(){
-   var game=RealmGame.I;var camera=Camera.main;
-   if(!Visible||!game||game.Screen!=GameScreen.Playing||!camera)return;
+   var game=RealmGame.I;
+   if(!Visible||!game||game.Screen!=GameScreen.Playing||game.IsVerdantTrackedShrine(transform)||game.IsPilotAstralShift(transform))return;
+   var camera=Camera.main;
+   if(!camera)return;
    Vector3 anchor=transform.TransformPoint(localAnchor);
    if(Vector3.Distance(camera.transform.position,anchor)>38)return;
    Vector3 point=camera.WorldToScreenPoint(anchor);

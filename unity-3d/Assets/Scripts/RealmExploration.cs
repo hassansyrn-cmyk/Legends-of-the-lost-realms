@@ -125,6 +125,15 @@ namespace LostRealms {
    var gateCenter=positions[11];Exploration.GatePosition=gateCenter+Vector3.forward*(IsBoss?10:3);Gate(Exploration.GatePosition);EndZ=gateCenter.z+7;
    if(IsBoss){new GameObject("BossArenaMarker").transform.SetParent(islands[11],false);SpawnEnemy(gateCenter+Vector3.up*.08f,astral?31:28,true,gateCenter,30,30);if(astral)stars.AddSeals(islands[11]);else storm.AddArenaRods(islands[11]);}
    ChapterLayout.PlaceTurretsOnDeck(transform);ChapterLayout.GroundTraps(transform);ChapterLayout.SettleEnemies(transform);
+   if(!astral){
+    Physics.SyncTransforms();
+    foreach(var crossing in Exploration.Crossings){
+     var wind=crossing.Stops[1].GetComponent<StormWindWindow>();
+     if(!wind)continue;
+     var takeoff=crossing.Stops[0].GetComponent<ExplorationSite>();
+     StormWindBeacon.Place(takeoff,wind);
+    }
+   }
    RealmAtmosphere.Apply(this,realm);ExplorationBackdrop(astral);Physics.SyncTransforms();
   }
   Transform ExplorationIsland(Vector3 position,float width,int index,bool astral,bool small){
@@ -164,7 +173,13 @@ namespace LostRealms {
      mover.CrossAxis=pattern==0?direction*1.3f+Vector3.up*1.3f:pattern==1?direction*1.5f+Vector3.up*.9f:direction*1.5f;
      mover.Speed=.85f+variant*.035f;mover.TravelTime=6.6f;mover.DwellTime=1.65f;mover.PhaseOffset=(id%4)*2.1f;
     }
-    if(k==0&&id%3==1){if(astral){var vent=AstralArt.Place("FractureVent",step,Vector3.up*.025f,new Vector3(1.7f,.12f,1.7f));vent.AddComponent<AstralFracture>();}else{var wind=step.gameObject.AddComponent<StormWindWindow>();wind.Length=4;wind.Direction=Vector3.Cross(direction,Vector3.up);wind.PhaseOffset=id;}}
+    if(k==0&&id%3==1){
+     if(astral){var vent=AstralArt.Place("FractureVent",step,Vector3.up*.025f,new Vector3(1.7f,.12f,1.7f));vent.AddComponent<AstralFracture>();}
+     else{
+      var wind=step.gameObject.AddComponent<StormWindWindow>();
+      wind.Length=4;wind.Direction=Vector3.Cross(direction,Vector3.up);wind.PhaseOffset=id;
+     }
+    }
    }
    crossing.Stops.Add(b);
   }

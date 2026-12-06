@@ -1,0 +1,145 @@
+# Lost Realms campaign playtest and enhancement plan
+
+Build v0.1.26, Windows Unity 6000.6.0f1 editor, Android target selected, Adventurer test session.
+
+## Coverage
+
+Mosslight Trail was opened and checked interactively in the Game view. For the campaign-wide pass, an editor-only driver loaded each chapter through the real game, applied movement and jump inputs toward the first route anchors, then positioned Aster near one live encounter and sampled combat. Boss chapters used the guardian. The pass used the game's disposable Developer Mode save. The screenshots include the editor's simulated touch HUD. The sample stops early in each chapter. Full clears, natural boss approaches, later phases, difficulty tuning, and physical Android performance remain open.
+
+## Chapter notes
+
+| Chapter | Editor observation | Next playtest |
+|---|---|---|
+| 1 - Mosslight Trail / Verdant Crossing | The stone path frames the next island well. At the first checkpoint the notice, target marker, and grapple prompt competed for the center. Phase 1 now puts the opening objective and shrine steps in a side tracker. | Have a first-time player find the landing and shrine from the new cue, then check the optional cache discovery. |
+| 2 - Whispering Falls | The echo shrine gives an explicit gold and gem reward. The central trial banner covers part of the bridge and approach. | Keep the reward visible in a compact tracker and follow the main route past the sentinel. |
+| 3 - Rootbound Ruins | The entry combines the key objective and a separate crypt introduction. The bridge arch dominates the encounter camera. The normal-input run reached the upper deck above the second key before descending to collect it. | Check whether the key marker conveys the change in elevation. Play the crypt detour separately and verify the arch clears the hero before an enemy warning. |
+| 4 - The Elder Grove | The Heartwood title, a voiced-line caption, and an objective card overlap during a camera shot dominated by stonework. | Sequence the title, boss reveal, and gameplay cue. Start before the first seal and fight every phase. |
+| 5 - Sunscorched Pass | The orange arena palette is strong. At the sampled checkpoint the orange hit effects, opponents, and warm scenery occupy the same value range. | Check an elevated-cache route and give active hostiles a clear silhouette against terrain. |
+| 6 - Temple of Keys | Key progress is visible while the quest dialogue mentions the buried vault. The checkpoint and combat cluster compete for attention. | Check whether both required keys and the optional vault entrance can be found from the same objective system. |
+| 7 - Sandstone Colossus | The live red attack ring is visible against the gold deck. The Short Sword runs fell on the last approach. The Claymore retest with Arsenal Rank 1 cleared after two checkpoint retries and reached guardian phase 3. | Retain the ring contrast and check the approach with player-timed defenses before tuning the encounter. |
+| 8 - Frostwind Climb | Both wards respond to matching keyboard-selected elements. The opening displays the ward sequence in the center while Lyra speaks in a second panel below. In combat the bright checkpoint and frost effects pull attention away from the enemy. | Keep the next ward and its required element in the objective tracker. Verify the boost lane and the enemy tell when a checkpoint activates. |
+| 9 - Crystal Hollow | A white-blue impact partly obscures the target and its silhouette. In the full clear, the Frost instruction occupied the center banner while the crystal and hostile indicators were visible beneath it. | Use this as the bright-terrain benchmark for local objective cues and target readability. |
+| 10 - Crown of Winter | The blue guardian reads clearly at the arena distance sampled. The opening title again overlaps the introductory caption. | Preserve the silhouette and test how clearly the monolith mechanic is taught across all phases. |
+| 11 - Ember Foothills | The sampled opening foregrounds a glowing checkpoint and altar objective. Hot signals share the lava deck's palette. | Play the altar approach and optional spire. Check which glow attracts attention first. |
+| 12 - Brimstone Rampart | The sample has several simultaneous threats and bright environmental detail. During the input run, the closed gate showed a count of 1/3 ramparts with no direction to the missed sites. | Test a gate cue that points to an outstanding rampart. Compare frame time, particles, main thread, and GPU on the same encounter workload. |
+| 13 - Cindervein Gorge | The stone gateway fills much of the lower-middle frame during the sampled approach to combat. | Replay the gorge from a natural approach and confirm where the camera should keep the hero and barrel lane visible. |
+| 14 - Obsidian Ascent | The gateway consumes much of the combat view. The input run restored all three sigils in order while checkpoint and combat effects overlapped the first clearing. | Test lock-on and ranged or grapple responses from a natural approach. Check the lift separately and make the active sigil prompt readable mid-fight. |
+| 15 - Emberfall Summit | The boss, warm damage effects, lava cracks, and trap shapes share a busy arena. The initial boss title repeats the caption overlap. | Check safety lanes, camera height, and cue timing through the full Warden fight. |
+| 16 - Cloudbreak Approach | The expanded map drew branches at Broken Crossroads with no marker for the first conductor court. The normal-input run used known directions, restored all three circuits and keys, and cleared with three stars. Objectives survived four checkpoint retries. | Identify the first court or its landmark from the crossroads. Have a first-time player follow the circuit and find the keys with the in-game cues. |
+| 17 - Thunderwatch Ruins | The introductory card explains the relays and three keys, while the landing closely resembles Chapter 16. The known-route input run cleared after two checkpoint retries and retained the completed circuits and keys. | Pair the relay objective with a distinctive landmark. Have a first-time player retrace the three-key route using the field map. |
+| 18 - Galeweaver Causeway | The crossing displayed a calm cue. Lightning Bastion showed a readable turning countdown, then the next relay returned to a guard requirement mid-sequence. | Point out the remaining guard from the blocked pad. Check whether the wind's safe window can be read from the takeoff side through sound and motion as well as color. |
+| 19 - Eye of the Tempest | The camera begins looking across the same checkpoint composition. The vertical ascent becomes a requirement through dialogue before it reads in the opening shot. | Frame the first rising platform and eastern focus during normal traversal. |
+| 20 - Crown of Stormveil | The Tempest Regent's wings give it an identifiable outline. The gate banner and hit flash partially cover it in the sampled fight. | Surface the conductor objective during the appropriate phase and test all four interactable locations. |
+| 21 - Starlit Threshold | The purple backdrop and gold orrery immediately distinguish the realm. The first central message reports a restored checkpoint on entry. | Show the first Sun/Moon switch and its target bridge together. Verify that its connection is obvious in the world and map. |
+| 22 - The Broken Orrery | A bright checkpoint, trial shrine, and grapple marker share the same deck. The short encounter sample activated close to those props. | Follow the eastern record and Observatory entrance from the initial landing. Give tracked destinations priority over nearby optional objects. |
+| 23 - Moonshard Galleries | The red attack ring stays visible on pale stone. At the same moment, the center still displays the checkpoint message and the target markers stack. | Use the ring as the contrast reference. Verify the healer is identifiable when several enemies are active. |
+| 24 - Sanctum of Echoes | Its opening framing is very similar to the other Astral entries, and the checkpoint notice takes precedence over the bridge objective in the entry capture. | Frame a distinct destination and test whether the active alignment is legible through the whole sequence. |
+| 25 - Heart of the Fracture | The boss bar identifies Ember Ward. The short sample reaches the arena but deals no boss damage with the ward still active. | Clear all ward phases from the live route, including checkpoints and the ending. Check how the ward label directs the player to the correct mechanism. |
+
+## Revised enhancement phases
+
+| Phase | Implementation | Exit gate |
+|---|---|---|
+| 0. Complete the playthrough and record a baseline | Play all 25 chapters from spawn to gate. Start with a fresh test save for the opening and a representative loadout for later realms. Record checkpoint recoveries, route choices, boss phases, and deaths. Profile a repeatable encounter in Chapters 12 and 25. Reproduce and trace the editor's missing-script warnings on point lights and realm gate prefabs. | Each chapter has a clear result and a prioritized issue list. Capture editor measurements under repeatable settings and record physical Android results separately. |
+| 1. Make gameplay readable | Give the active objective a compact, persistent location. Queue dialogue, phase titles, and checkpoint notifications by priority. Reserve the combat area for attack and interaction cues. Use the correct speaker portrait, make keyboard and touch hints respond to the current input, and keep the Astral Sanctum styling. Show when a ready beacon requires the player to stand still. | Recheck Chapters 1, 2, 4, 9, 12, 20, and 25. The hero, enemy windup, and active objective stay visible. Verify beacon cues with English and Arabic at gamepad, keyboard, and phone-sized layouts. |
+| 2. Make the first realm a cohesive opening | Teach movement and one defensive response on the main path. Use an existing visible cache or trial as a risk choice, then give the player an immediate chance to use its reward. Reshoot the Heartwood introduction so its reveal leads into the encounter. | A fresh player reaches Heartwood without outside instructions and can explain the optional reward and how to counter the guardian. |
+| 3. Deepen encounter and route identity | Pilot the lava hazard and camera pass in Brimstone Rampart and Cindervein Gorge. Give Galeweaver Causeway a readable crossing rhythm and use Moonshard Galleries to test target priority and Astral switch feedback. Reuse solid existing encounter systems before expanding the move sets. | Confirm natural approaches and full clears. One distinct decision or landmark is apparent in each pilot, and checkpoint retries preserve intended progress. |
+| 4. Strengthen rewards and replay | Connect current trials, relics, mastery, and loadouts to clear combat playstyles. Use two viable builds to replay an authored encounter. Profile dense fights while tuning effect counts, distance, and visibility. | Both builds change tactics. Rewards persist and can only be claimed as intended. Dense fights meet their physical-device frame budgets. |
+| 5. Extend the art and polish across the campaign | Build one detailed feature asset where the pilot shows a real need for a landmark or a set piece. Review its silhouette from the gameplay camera, material variation, lighting, collision, level of detail, and cost on Android. Extend proven improvements across the remaining realms. | Repeat the full campaign and all six guardian fights. Verify older saves, Aster motion, input behavior, long-session performance, and readable objectives throughout. |
+
+The first implementation candidate is the shared priority and presentation of gameplay cues. The visual target is a clear playfield with enough room for the existing environments and combat animation to carry the scene. Chapters 4 and 9 are the fastest before-and-after checks. Chapter 12 is the dense performance check. New art follows the route and readability work.
+
+## Phase 0 results
+
+The assisted Play Mode sweep verified gate completion in Chapters 1-24 and a checkpoint recovery in every chapter. The focused finale retest collected all three keys and completed Chapter 25 through its portal. That sweep used position and combat assists. The ordinary-input follow-ups verified Chapters 1–17, including the Colossus with the Claymore and the three Brimstone rally points with the Warden Pike. Cloudbreak Approach and Thunderwatch Ruins each restored all three circuits and collected all three keys through normal movement and dwell. Ordinary-input clears remain open for Chapters 18–25.
+
+Whispering Falls restored both beacons once movement stopped in range. Crystal Hollow's element instruction shared the center with live encounter cues, and Brimstone Rampart's closed gate counted missed objectives without pointing back to them. These are Phase 1 checks for contextual prompts and objective tracking. The Elder Grove required three checkpoint retries, including a fight that began on the narrow approach. Phase 2 should verify the Heartwood reveal from that approach with a fresh loadout.
+
+The fixed-position editor baseline now has two 240-frame samples per encounter in Chapters 12 and 25. Chapter 12 drew substantially more batches in this setup. Chapter 25 had slower worst-frame behavior in one of the two runs, so the two scenes exercise different costs. For the next pass, retain both workloads and verify camera and draw submission on the same Windows configuration, then profile a physical Android session once a device is available.
+
+See [PHASE_0_CAMPAIGN_BASELINE.md](PHASE_0_CAMPAIGN_BASELINE.md) for timings, checkpoint outcomes, and the exact missing-script sources.
+
+## Phase 1 playable pilot
+
+**Status — Verdant Crossing pilot complete in Unity.** The pilot covers Chapter 1. The multi-chapter rollout and checks listed in the original Phase 1 plan remain open.
+
+Verdant Crossing is the Chapter 1 terrain blueprint for Mosslight Trail. Its HUD now points to the first landing, follows the trail-shrine states, shows progress while the player stands still, and points toward the portal after restoration. Opening and shrine hints no longer use the same center notice slot as combat. A short-lived notice still reports events in the left column. The pilot uses the existing layout, shrine timer, gate condition, and attack cues.
+
+The focused Unity Play Mode verification checked entry, the first landing target, shrine discovery, guarded and ready states, real shrine dwell, Arabic instructions, and gate targeting. It set up the scene with a disposable save, positioned the hero for each fixture, and added a sample attack telegraph for the visual comparison. A 127-frame sample of the new HUD repaint marker in the 1024 × 420 Windows Editor Game view measured 0.089 ms median and 0.133 ms p95. This measures the guidance drawing alone.
+
+The shrine patrol now displays a contextual parry prompt during a nearby melee windup. It uses the current input binding, takes the place of the destination arrow for that moment, and clears with the windup. The existing attack warning stays in the playfield. The Unity probe positioned Aster near one authored guard and timed the existing parry action against its real warning. It verified the counter window, unchanged health, cue dismissal, and the sealed gate. The English rebinding, Xbox label, touch instruction, and Arabic controller prompt passed simulated input-mode checks. The guidance repaint around the windup measured 0.060 ms median and 0.132 ms p95 across 49 Editor samples. These timings cover only the HUD marker.
+
+Lyra's opening line uses a compact, text-only card in English and Arabic. It stays clear of the first landing and follows the handedness of the touch layout. Achievement and other event notices stack beneath it when space allows. The opening card yields to the expanded map, optional trial status, nearby windups, and progress past the crossing. The focused Play Mode check verified English and Arabic placement, enlarged left-handed controls, map priority, a simulated enemy windup, progression to the first landing, and dismissal. Game View captures confirmed that the landing marker and action buttons remained visible in both layouts.
+
+The first-landing marker now points toward the approach edge of the next island. It leaves the field map clear and hides when the landing is behind the camera or the marker would cover an action button. The crossing objective stays active until Aster is grounded past the gap. It then follows the shrine, including through subsequent hops, and returns to the landing on a retry from the starting checkpoint. The focused Unity probe positioned Aster above the landing and let normal physics complete touchdown. It verified the objective handoff, airborne persistence, and retry. The 1024 x 419 Windows Editor view recorded 79 guidance HUD repaint samples at 0.112 ms median and 0.184 ms p95.
+
+After the trail shrine is restored, Verdant Crossing tracks the authored portal's position on the minimap and expanded field map. A labeled gold diamond identifies the destination in English and Arabic. The HUD points toward the map at a distance, reports the activation beat at the gate, and tells the player to step through once the portal is active. The focused Play Mode probe set the shrine completion flag with a disposable save and checked the tracking transition, live portal activation, and nearby instructions. The expanded-map gate marker took 0.086 ms median and 0.115 ms p95 to draw across 68 Windows Editor samples at 1024 x 419.
+
+The Verdant shrine prompt now distinguishes being outside the interaction radius, moving on the ground, being airborne, and restoring the shrine. The HUD reads the live dwell timer and shows held progress in gold during an interruption. The Arabic fill grows from the right. The focused Unity probe used a disposable save, a longer fixture timer, and controlled repositioning. It verified that grounded stillness fills the meter, movement and flight preserve progress in range, landing resumes it, and leaving the radius resets it.
+
+The Verdant field map and minimap track the first landing, then the trail shrine, then the realm gate. The expanded map labels the current target and marks the gate sealed until restoration. The pause menu shows the same field map beside its controls so the player can check the destination with the journey stopped. The focused Unity probe used a disposable save and a checkpoint fixture, checked the landing-to-shrine map handoff and Arabic captions, then confirmed that opening the pause menu preserved the tracked shrine, Aster's position, and the journey clock.
+
+Verdant Crossing surfaces the existing Explorer’s Cache after shrine restoration. A violet arrow indicates the detour from the main route, and the map shows the cache with a separate marker from the gold gate objective. The optional cue names the gold and gems and disappears after the cache is claimed. A focused disposable-save probe checked that the gate remains available before the cache is claimed, the existing dwell grants the reward, and checkpoint retries keep the cache claimed.
+
+The final integrated Play Mode check used a disposable save, pre-cleared the patrol, and positioned Aster for the shrine and portal. The normal shrine timer restored the gate. A checkpoint retry kept the restoration and gate marker, and entering the live portal recorded the clear and unlocked the next chapter with the cache unclaimed. The results screen cleared gameplay guidance. The field-map button now displays the rebound keyboard key or controller binding where applicable and a plain field-map label on touch. The probe verified the rebound keyboard key, Arabic Xbox binding and touch caption, and captured the gate approach and results screen.
+
+## Phase 2 first realm
+
+Verdant Crossing teaches movement at spawn, switches to the bound jump instruction approaching the edge, and keeps the contextual shrine-patrol parry lesson. The optional Explorer’s Cache previews the Dawn Sigil, gold, and gems. The first claim unlocks the existing Sigil early and equips it in an empty slot if available. The Chapter 1 clear still awards it to players who skip the branch. On the way back, a nearby live melee windup can prompt one practice parry, which uses the existing 8 extra Energy effect.
+
+The Elder Grove introduces Heartwood at the arena entrance after the seals are restored. The brief camera beat keeps Aster and the guardian visible and yields to camera or combat input. The pre-fight instruction, reveal caption, and recovery advice share a side panel. The wide spawn banner and voiced caption no longer compete with it. The health bar and targeting reticle return for combat.
+
+The targeted Unity probe used a disposable save, positioned Aster at the opening, cache, practice guard, and arena, and used fixtures for the seals and Heartwood’s later health thresholds. It verified an authored melee windup and live parry, the Dawn Sigil’s extra Energy, checkpoint persistence, the reveal-to-windup handoff, all three boss phases, and the portal recording the Chapter 4 clear and Chapter 5 unlock.
+
+- [ ] Phase 2 acceptance. With a fresh save and no outside directions, a first-time player reaches Heartwood through Chapters 1–4 and can explain what the optional Dawn Sigil does and when to dodge and counter the guardian.
+
+## Phase 3 encounter pilots
+
+| Chapter | Playable change | Unity result |
+|---|---|---|
+| 12 · Brimstone Rampart | The nearest unfinished rampart has a named map marker and a direction cue. The sealed gate tells the player where to look. | Restoring the first rampart preserves its progress after a retry. The objective advances to the remaining sites and the real portal records the clear. |
+| 13 · Cindervein Gorge | Supported deck placement keeps two powder barrels within chain range. The approach camera pitches up and brings the lane into view. | The grounded approach capture shows the lane. One detonation reaches the second barrel. Retry retains the spent barrels and the restored ritual, and the real portal records the clear. |
+| 18 · Galeweaver Causeway | Wind instructions and a countdown cover calm, rising wind, and gusts at the takeoff. A sound cue accompanies calm and rising wind. A blocked relay points toward a live guard. | The probe staged the approach at warning and calm, checked the guard cue, completed the live circuits, and verified that all circuits and keys survived retry and the real portal recorded the clear. |
+| 23 · Moonshard Galleries | A dedicated healer label replaces the ordinary soft target reticle and overlapping health bar when visible. The side panel names the aligned or requested Sun/Moon destination and carries the shift timer. | The grounded court capture shows the Star Oracle beside the other enemies. Standing on the destination pad triggered a live shift. Retry retained both alignments and all keys, and the real portal recorded the clear. |
+
+The focused Unity probe used a disposable save, controlled approach positions, and encounter fixtures for combat, objectives, and keys. The captures and all four automated portal clears passed. The HUD drawing marker stayed below 0.105 ms p95 in each of the four Windows Editor samples. The marker includes frames where the nearby cue has nothing to draw. A matched Brimstone CPU/GPU and particle comparison and ordinary-input post-change approaches remain open.
+
+## Phase 4 build replay
+
+Saved loadouts explain the combat approach supported by the selected weapon, existing Mastery, and equipped relics. In Brimstone Rampart, players who still need the Duelist Knot can earn it through the Trial of Resolve. Three perfect defenses complete the trial. The chapter portal banks the relic and the existing gold and gems. A later trial clear can pay gold and gems again. The Rootbound Duelist remains another source of the relic.
+
+Secondary combat accents and puffs now have camera-distance and per-frame limits. Primary attack warnings, parry feedback, and the procedural weapon trails keep their existing spawn paths. Imported effect lifetimes are cached on the repaired templates.
+
+- [x] Compile the gameplay and Editor assemblies and validate the localization entries.
+- [x] Run the **Phase 4 Replay** Unity probe. The Counter Blade's charged riposte and Ember Heavy's charged spin both damaged the same staged guard. The trial paid 49 gold and 2 gems, survived a checkpoint retry, and banked one Duelist Knot on the first portal clear. A second clear paid the trial currency again and kept one copy of the relic.
+- [x] Review the loadout capture and Windows Editor frame sample. Both presets show their own tactic and Equip button. The tactic lines are small at a 419-pixel Game View height. See `Logs/phase4-loadouts.png`.
+
+The Brimstone sample ran in the Windows Editor at 1024 × 419 on Ultra with Direct3D 12 and 21 enabled enemies in the chapter. The main thread measured 11.50 ms median and 15.47 ms p95 across 239 recorded frames. The accent and puff budget checks passed, and primary effects still spawned after the accent cap was reached. The Editor returned no batch or render-particle samples. A matched before-and-after comparison and physical Android frame pacing remain open. See `Logs/phase4-replay.txt`.
+
+## Phase 5 campaign art and polish
+
+Galeweaver’s takeoff beacon uses a carved slate pedestal, bronze hood, and an emissive signal. One teal bar marks a calm window, two amber bars warn of rising wind, and three red bars signal a gust. The signal takes its state from the existing wind hazard. The HUD and nearby audio update from the same hazard, including on the takeoff deck. Placement checks solid scenery and uses a clear shoulder of the lane.
+
+The feature is present at 24 wind crossings in Chapters 16–20. Each beacon uses a shared 368-triangle body mesh, a shared 152-triangle distant mesh, and up to 36 signal triangles. It has no collider or realtime light. The Windows gameplay capture shows the signal from grounded takeoff with the watchtower clear of its silhouette. See `Logs/phase5-beacon-review.txt` and `Logs/phase5-beacon-1.png` through `Logs/phase5-beacon-3.png`.
+
+The pilot’s objective card and map marker now follow ordered nodes, conductor courts, observatories, keys, guardian mechanics, and opened portals across the campaign. The pause menu shows that same tracked objective. Stormveil wind states and Astral bridge alignment use the contextual HUD throughout their respective realms. Verdant’s opening and Heartwood’s reveal retain their chapter-specific cues.
+
+### Phase 5 validation
+
+The Unity menu **Lost Realms > Probes > Phase 5 Campaign** uses disposable progress. It stages approaches, assists combat and linear objectives, uses proximity for the late-realm keys and Astral focus interactions, and triggers the actual portals. It checks checkpoint returns, legacy progress normalization, a rebound keyboard prompt, a simulated Xbox prompt and touch input, Aster’s baked root curves and double jump, and the final ward sequence and epilogue. The separate **Phase 5 Beacon Review** checks placement in each Stormveil chapter and captures the gameplay and Arabic pause-map views.
+
+The assisted campaign sweep passed all 25 portals, all 25 checkpoint recoveries, and all three phases of each of the six guardians. It took 283 seconds in one Editor Play Mode session. Each performance sample below recorded 240 frames at 1024 × 419 on High with Direct3D 12. See `Logs/phase5-campaign.txt`.
+
+| Windows Editor workload | Frame ms median / p95 | Main-thread ms median / p95 | GPU ms median / p95 | Guidance HUD ms median / p95 |
+|---|---:|---:|---:|---:|
+| Brimstone Rampart | 10.84 / 12.97 | 10.92 / 13.70 | 6.77 / 6.92 | 0.09 / 0.14 |
+| Heart of the Fracture | 13.90 / 76.65 | 14.02 / 80.94 | 2.09 / 5.92 | 0.07 / 0.11 |
+| Heart of the Fracture after the campaign sweep | 13.79 / 78.71 | 13.72 / 82.13 | 2.06 / 5.77 | 0.07 / 0.11 |
+
+The separate **Phase 5 Finale Profile** repeated the arena on High and Balanced. Main-thread p95 was 34.08 ms on High and 43.03 ms on Balanced. Fixed-step script execution had the largest measured gameplay cost around slow frames. The guidance HUD was 0.12 ms p95 in both runs. The short repeat shows run-to-run variance and leaves the source of the fixed-step spikes unresolved. The render batch counter returned no samples. The Windows USB inventory exposed no Android device for a sustained device profile. See `Logs/phase5-finale-profile.txt`.
+
+### Before release
+
+- [ ] Play Chapters 18–25 through their ordinary routes, including the Regent exit and the finale ward and key approaches.
+- [ ] Profile crowded encounters and sustained frame pacing on physical Android hardware.
+- [ ] Have a first-time player locate Verdant's first landing, shrine, and open gate, and see whether they notice the optional Explorer’s Cache. Verify navigation and combat cues with physical touch and controller input.

@@ -29,7 +29,10 @@ namespace LostRealms {
   public Transform Bridge;public readonly List<Transform> Courts=new List<Transform>();public readonly List<Transform> Focuses=new List<Transform>();
   readonly List<Material>[] focusMaterials={new List<Material>(),new List<Material>()};
   int glowState=-1;
-  float shiftUntil,channel,hintAt,padDwell;int requested,selected=-1;bool padExit;
+  float shiftUntil,channel,padDwell;int requested,selected=-1;bool padExit;
+  internal int RequestedSide=>requested;
+  internal int SelectedPad=>selected;
+  internal float ShiftRemaining=>Mathf.Clamp01((shiftUntil-RealmGame.I.Elapsed)/.9f);
   public Vector3 PadPosition(int side)=>transform.position+new Vector3(side==0?-2:2,.03f,-2.5f);
   bool OnBridge(Vector3 p){var q=Bridge.InverseTransformPoint(p);return Mathf.Abs(q.x)<2&&Mathf.Abs(q.z)<3.8f&&Mathf.Abs(q.y)<3;}
   public bool Occupied {get{var g=RealmGame.I;if(g.Player&&OnBridge(g.Player.transform.position))return true;foreach(var e in g.Enemies)if(e&&e.Health>0&&OnBridge(e.transform.position))return true;return false;}}
@@ -54,11 +57,10 @@ namespace LostRealms {
    RefreshFocusGlow();
   }
   void Update(){var g=RealmGame.I;if(!g||g.Screen!=GameScreen.Playing||!g.Player)return;
-   if(Shifting&&g.Elapsed>=shiftUntil){if(Occupied){shiftUntil=g.Elapsed+.4f;g.Tell("BRIDGE OCCUPIED — leave the bridge before shifting",1.5f);}else{Side=requested;PoseBridge();Physics.SyncTransforms();shiftUntil=0;}}
+   if(Shifting&&g.Elapsed>=shiftUntil){if(Occupied)shiftUntil=g.Elapsed+.4f;else{Side=requested;PoseBridge();Physics.SyncTransforms();shiftUntil=0;}}
    int pad=-1;for(int i=0;i<2;i++)if(Vector3.Distance(g.Player.transform.position,PadPosition(i))<.65f)pad=i;
-   if(pad<0){padDwell=0;padExit=false;selected=-1;}else if(!padExit){if(pad!=selected){selected=pad;padDwell=0;}padDwell+=Time.deltaTime;InteractionCountdown.Report(transform,padDwell,.65f,"ALIGNING");if(padDwell>=.65f){if(RequestShift(pad))g.Tell("ROUTE SHIFTING — wait for the bridge to settle",1.3f);padExit=true;padDwell=0;}}
+   if(pad<0){padDwell=0;padExit=false;selected=-1;}else if(!padExit){if(pad!=selected){selected=pad;padDwell=0;}padDwell+=Time.deltaTime;InteractionCountdown.Report(transform,padDwell,.65f,"ALIGNING");if(padDwell>=.65f){RequestShift(pad);padExit=true;padDwell=0;}}
    if(Shifting)InteractionCountdown.Report(Bridge,.9f-(shiftUntil-g.Elapsed),.9f,"SHIFTING");
-   if(!g.NoticeActive&&g.Elapsed>=hintAt&&Vector3.Distance(g.Player.transform.position,transform.position)<5){hintAt=g.Elapsed+2;g.Tell(Shifting?"ROUTE SHIFTING":Side==0?"MOON ROUTE — reconnect its focus, then return for SUN":"SUN ROUTE — reconnect its focus, then return for MOON",2.1f);}
    bool near=!Shifting&&!Attuned[Side]&&Vector3.Distance(g.Player.transform.position,Focuses[Side].position)<1.8f&&!Guarded(Side);
    if(near){channel+=Time.deltaTime;InteractionCountdown.Report(Focuses[Side],channel,1f,"ATTUNING");if(channel>=1){Attune(Side);channel=0;g.Tell("ASTRAL FOCUS CONNECTED",2);}}else channel=0;
    RefreshFocusGlow();

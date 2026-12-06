@@ -162,8 +162,8 @@ namespace LostRealms {
   void OnGUI(){
    if(Event.current.type!=EventType.Repaint)return;
    var g=RealmGame.I;var t=Target;
-   if(g==null||g.Screen!=GameScreen.Playing||!g.Player||g.Player.Health<=0||!t||t.Health<=0)return;
-   if(!HardLocked&&!Active(g))return;
+   if(g==null||g.Screen!=GameScreen.Playing||!g.Player||g.Player.Health<=0||!t||t.Health<=0||g.HeartwoodIsWaiting(t))return;
+   if(!HardLocked&&(!Active(g)||g.IsMarkedPilotOracle(t)))return;
    var cam=Camera.main;if(!cam)return;
    Vector3 p=cam.WorldToScreenPoint(t.transform.position+Vector3.up*(t.Boss?2.4f:1.5f));
    if(p.z<=0)return;

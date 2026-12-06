@@ -11,6 +11,8 @@ namespace LostRealms {
   static readonly System.Collections.Generic.Dictionary<(Texture,Color32),Material> tinted=new System.Collections.Generic.Dictionary<(Texture,Color32),Material>();static Shader sprite;
   public static Material TintedSprite(Texture texture,Color color){var key=(texture,(Color32)color);if(tinted.TryGetValue(key,out var m)&&m)return m;if(!sprite)sprite=Shader.Find("Sprites/Default");m=new Material(sprite){name="Shared tinted sprite",mainTexture=texture,color=color};tinted[key]=m;return m;}
   static readonly Dictionary<string,GameObject> cache=new Dictionary<string,GameObject>();
+  static readonly Dictionary<string,float> prefabLife=new Dictionary<string,float>();
+  static int accentFrame=-1,accentCount,puffFrame=-1,puffCount;
   static readonly Dictionary<Material,Material> repairedMaterials=new Dictionary<Material,Material>();
   // Each prefab is loaded and repaired ONCE into a hidden template; Play/Attach clone the
   // template, so a hit no longer re-walks every particle system and renderer (and allocates).
@@ -22,6 +24,7 @@ namespace LostRealms {
    if(source){
     if(!templates){var root=new GameObject("VFX templates");root.SetActive(false);if(Application.isPlaying)Object.DontDestroyOnLoad(root);else root.hideFlags=HideFlags.DontSave;templates=root.transform;}
     prefab=Object.Instantiate(source,templates);prefab.name=key;Repair(prefab);
+    prefabLife[key]=LifeOf(prefab);
    }
    cache[key]=prefab;return prefab;
   }
@@ -32,7 +35,7 @@ namespace LostRealms {
    var go=Object.Instantiate(prefab,pos,rotation,host);
    go.transform.localScale=Vector3.one*scale;
    var kill=go.AddComponent<VfxKill>();
-   kill.Life=LifeOf(go,scale);
+   kill.Life=prefabLife[key];
    return go;
   }
   // Mother a looping weapon trail to the hero so it follows the draw/swing.
@@ -42,8 +45,28 @@ namespace LostRealms {
    go.transform.localPosition=localPos;
    go.transform.localScale=new Vector3(localScale.x,localScale.y,localScale.z);
    var kill=go.AddComponent<VfxKill>();
-   kill.Life=LifeOf(go,1f);
+   kill.Life=prefabLife[key];
    return go;
+  }
+  static bool CompactBudget=>Application.isMobilePlatform||QualitySettings.GetQualityLevel()<=1;
+  static bool NearCamera(Vector3 position){
+   var camera=Camera.main;
+   float range=CompactBudget?23f:34f;
+   return !camera||(camera.transform.position-position).sqrMagnitude<=range*range;
+  }
+  public static GameObject PlayAccent(string key,Vector3 position,Quaternion rotation,float scale){
+   if(!NearCamera(position))return null;
+   if(accentFrame!=Time.frameCount){accentFrame=Time.frameCount;accentCount=0;}
+   if(accentCount>=(CompactBudget?3:6))return null;
+   accentCount++;
+   return Play(key,position,rotation,scale);
+  }
+  internal static int AllowPuffs(Vector3 position,int requested){
+   if(!NearCamera(position)||requested<=0)return 0;
+   if(puffFrame!=Time.frameCount){puffFrame=Time.frameCount;puffCount=0;}
+   int allowed=Mathf.Min(requested,Mathf.Max(0,(CompactBudget?20:36)-puffCount));
+   puffCount+=allowed;
+   return allowed;
   }
   // Asset-store VFX shipped for other pipelines: (a) some velocity/force curves
   // mix modes ("Velocity curves must all be in the same mode" spam) and (b) some
@@ -91,7 +114,7 @@ namespace LostRealms {
   public static string Slash(int power){
    return power==0?"mayker_Slash Fire VFX":power==1?"mayker_Slash Water VFX":power==2?"mayker_Slash Eletric VFX":"mayker_Slash VFX";
   }
-  static float LifeOf(GameObject go,float scale){
+  static float LifeOf(GameObject go){
    float longest=0f;
    foreach(var ps in go.GetComponentsInChildren<ParticleSystem>(true)){
     var main=ps.main;float d=main.startDelay.constantMax+main.duration+Mathf.Max(main.startLifetime.constantMax,main.startLifetime.curveMultiplier);
@@ -121,6 +144,8 @@ namespace LostRealms {
    m.RecalculateNormals();m.RecalculateBounds();quad=m;return m;
   }
   public static void Burst(Vector3 pos,Color color,int count=10,float scale=1f){
+   count=Vfx.AllowPuffs(pos,count);
+   if(count==0)return;
    if(!smoke)smoke=Resources.Load<Texture2D>("VFX/Textures/smoke_04");
    if(!smoke||!Camera.main)return;
    if(!sharedMat){sharedMat=new Material(Shader.Find("Sprites/Default")){name="Kenney puff shared",mainTexture=smoke};}

@@ -643,6 +643,10 @@ namespace LostRealms {
    RealmEventBus.Unsubscribe(asyncHandler);
    check(asyncLoadedFired&&!g.IsLoadingChapter&&Mathf.Approximately(g.LoadingProgress,1f)&&g.World!=null&&g.Player!=null,"Phase 7: LoadLevelAsync mounts chapter cleanly without blocking");
    check(IslandSpatialMap.CacheHits>0,"Phase 7: IslandSpatialMap records O(1) cache hits during ChapterLayout ("+IslandSpatialMap.CacheHits+" hits / "+IslandSpatialMap.CacheMisses+" misses)");
+   check(g.Screen==GameScreen.Playing&&!g.ShouldDrawMenuBackdrop(),"Phase 7: Playing screen never draws opaque fullscreen backdrop over 3D camera");
+   var prevScreenForBackdrop=g.Screen;g.Screen=GameScreen.Menu;
+   check(g.ShouldDrawMenuBackdrop(),"Phase 7: Menu screen retains fullscreen letterbox backdrop");
+   g.Screen=prevScreenForBackdrop;
 
    EndgameSystem.AllowDifficultyInTests=false;
    g.ExitEndgameModes();

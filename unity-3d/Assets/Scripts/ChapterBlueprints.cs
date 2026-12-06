@@ -29,7 +29,7 @@ namespace LostRealms {
  public static class ChapterBlueprints {
   static readonly ChapterBlueprint[] All = {
    new ChapterBlueprint(1, "Verdant Crossing", SetPieceKind.None, "Lyra",
-    "The first emerald spans are stirring again. Follow the mist and claim your footing.", ""),
+    "The emerald spans are waking again.", ""),
    new ChapterBlueprint(2, "Cascade Span", SetPieceKind.None, "Lyra",
     "Watch for the Waterfall Sentinel off the side clearing—the lost wayfinder left markings nearby.", ""),
    new ChapterBlueprint(3, "Rootbound Sunken Approach", SetPieceKind.None, "Lyra",
@@ -117,6 +117,7 @@ namespace LostRealms {
     Physics.SyncTransforms();
     RealmPickup.Drop(spireWorld + Vector3.up * .75f, 3);
    } else if (bp.SetPiece == SetPieceKind.CollapsingBridge) {
+    if(stage==13){BuildGorgeBarrelLane(world,anchorIdx);return;}
     // Optional high-tempo barrel combat strip on a clear side flank.
     Vector3 flank = host.position + new Vector3(-3.8f, .06f, 1.4f);
     if (!Physics.Raycast(flank + Vector3.up * 2f, Vector3.down, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < .5f) return;
@@ -133,6 +134,34 @@ namespace LostRealms {
     Vector3 liftLocal = host.InverseTransformPoint(liftPos);
     BouncePad.Place(host, liftLocal, new Color(.25f, .86f, .76f));
    }
+  }
+
+  static void BuildGorgeBarrelLane(RealmWorld world,int anchorIndex){
+   Physics.SyncTransforms();
+   for(int route=anchorIndex;route<=Mathf.Min(anchorIndex+1,world.Route.Count-2);route++){
+    var host=ExpansionChapter.Nearest(world,world.Route[route]);
+    if(!host)continue;
+    foreach(float x in new[]{-3f,-2f,3f,2f,-1.4f,1.4f})
+     for(int z=-3;z<=3;z++){
+      Vector3 a=host.position+new Vector3(x,0,z),b=a+Vector3.forward*1.45f;
+      if(!GorgeBarrelSpot(world,host,ref a)||!GorgeBarrelSpot(world,host,ref b)||Mathf.Abs(a.y-b.y)>.4f)continue;
+      var color=new Color(1f,.42f,.14f);
+      foreach(var point in new[]{a,b}){
+       var local=host.InverseTransformPoint(point);
+       TrapArt.Reserve(host,local,.8f);
+       ExplosiveBarrel.Place(host,local,color,true);
+      }
+      return;
+     }
+   }
+  }
+
+  static bool GorgeBarrelSpot(RealmWorld world,Transform host,ref Vector3 point){
+   var footprint=new Bounds(point,new Vector3(.82f,.1f,.82f));
+   if(!ChapterLayout.Supported(host,null,footprint,out float height))return false;
+   point.y=height+.045f;
+   return ExpansionChapter.ObjectiveSpotClear(point,world.transform,.5f)&&
+    !Physics.CheckSphere(point+Vector3.up*.6f,.43f,~0,QueryTriggerInteraction.Ignore);
   }
  }
 }

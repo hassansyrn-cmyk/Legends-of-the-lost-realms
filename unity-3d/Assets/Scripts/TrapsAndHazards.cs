@@ -722,11 +722,12 @@ namespace LostRealms {
  // =========================================================================
  public sealed class ExplosiveBarrel:MonoBehaviour {
   public static readonly List<ExplosiveBarrel> All=new List<ExplosiveBarrel>();
+  internal bool EncounterLane {get;private set;}
   Color barrelColor;bool exploded;float chainAt=-1f;
   public static void Place(Transform parent,Vector3 localPos)=>Place(parent,localPos,new Color(1f,.42f,.14f));
-  public static void Place(Transform parent,Vector3 localPos,Color color){
+  public static void Place(Transform parent,Vector3 localPos,Color color,bool encounterLane=false){
    var go=new GameObject("Explosive barrel");go.transform.SetParent(parent,false);go.transform.localPosition=localPos;
-   var b=go.AddComponent<ExplosiveBarrel>();b.barrelColor=color;
+   var b=go.AddComponent<ExplosiveBarrel>();b.barrelColor=color;b.EncounterLane=encounterLane;
    Art.Shape("BarrelBody",PrimitiveType.Cylinder,Vector3.up*.4f,new Vector3(.48f,.4f,.48f),new Color(.55f,.2f,.12f),go.transform);
    Art.Shape("IronBand",PrimitiveType.Cylinder,Vector3.up*.4f,new Vector3(.52f,.09f,.52f),new Color(.2f,.2f,.2f),go.transform);
    Art.Ring(Vector3.up*.42f,.3f,new Color(1f,.6f,.1f),go.transform);
